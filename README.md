@@ -15,7 +15,7 @@ Brand colours: deep green `#031706`, gold `#CD9A49` and white `#FFFFFF`. They ar
 | `lot.html?sale=&lot=` | Lot detail with the bidding panel, bid history, condition, provenance and next/previous lot links |
 
 ## Currency
-- Prices are stored in US dollars. Visitors can view them in USD, NGN, GBP or EUR using the selector in the top bar.
+- Prices are stored in US dollars. The site opens in naira (NGN) by default; visitors can switch to USD, GBP or EUR using the selector in the top bar, and their choice is remembered.
 - Conversions use live daily market rates from ExchangeRate-API (`open.er-api.com`). A second free source, fawazahmed0's currency-api on jsDelivr, is used if the first is unavailable. Rates are cached in the browser for 1 hour.
 - If neither source can be reached, the site uses the last rate it fetched, or a built-in fallback. The footer then says it couldn't refresh.
 - The footer always shows the rate in use, its source and when it was last updated.
