@@ -18,7 +18,7 @@
   const RATES = { USD: { s: "$", name: "US Dollar" }, NGN: { s: "₦", name: "Nigerian Naira" }, GBP: { s: "£", name: "British Pound" }, EUR: { s: "€", name: "Euro" } };
   const FALLBACK = { rates: { USD: 1, NGN: 1367.64, GBP: 0.7636, EUR: 0.9111 }, updated: Date.UTC(2026, 10, 23), source: "built-in fallback", fetched: 0, stale: true };
   const FX_TTL = 60 * 60 * 1000;
-  HG.currency = store.get("cur", "USD");
+  HG.currency = store.get("currency", "USD");
   if (!RATES[HG.currency]) HG.currency = "USD";
   HG.fx = store.get("fx", null) || FALLBACK;
   HG.rate = (cur = HG.currency) => (cur === "USD" ? 1 : HG.fx.rates[cur] || FALLBACK.rates[cur] || 1);
@@ -294,7 +294,7 @@
     try { const r = JSON.parse(localStorage.getItem("hg_auction_v1") || "{}").reg; if (r) $("#acctLbl").textContent = "Paddle " + r.paddle; } catch (e) {}
 
     $("#currency").addEventListener("change", (e) => {
-      store.set("cur", e.target.value);
+      store.set("currency", e.target.value);
       location.reload();
     });
     $("#bagBtn").addEventListener("click", openDrawer);
