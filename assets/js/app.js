@@ -285,6 +285,79 @@
   }
   HG.search = search;
 
+  /* ---------- landing mode ----------
+     Before launch, vercel.json sends public visitors to /welcome.html, which serves
+     this same homepage. There, every link stays on the page: categories and auction
+     links scroll to their section, and works and lots open in a quick view. */
+  HG.landing = /\/welcome(\.html)?$/.test(location.pathname);
+  function landing() {
+    const ENQ = "https://ig.me/m/hareandgrouse";
+    const SECTION = { art: "new", vintage: "vintage", watches: "watches" };
+    document.body.insertAdjacentHTML("beforeend", `
+      <div class="modal" id="qvModal" role="dialog" aria-modal="true" aria-labelledby="qvTitle">
+        <div class="modal-box qv"><button type="button" class="icon-btn" data-qv-close aria-label="Close">${ico.close}</button><div id="qvBody"></div></div>
+      </div>`);
+    const qv = $("#qvModal");
+    const closeQv = () => qv.classList.remove("on");
+    qv.addEventListener("click", (e) => { if (e.target === qv || e.target.closest("[data-qv-close]")) closeQv(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeQv(); });
+    const show = (html) => { closeAll(); $("#qvBody").innerHTML = html; qv.classList.add("on"); qv.querySelector(".modal-box").scrollTop = 0; };
+    const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
+
+    const work = (p) => show(`
+      <div class="qv-img"><img src="${HG.img(p.img)}" alt="${p.name}"></div>
+      <span class="eyebrow">${HG.catName(p.cat)}${p.sub ? " · " + p.sub : ""}</span>
+      ${p.artist ? `<p class="qv-artist">${p.artist}</p>` : ""}
+      <h3 id="qvTitle" class="${p.artist ? "qv-title" : ""}">${p.name}</h3>
+      <dl class="qv-specs">${row("Medium", p.material)}${row("Size", p.dims)}${row("Date", p.period)}${row("Price", p.price ? HG.money(p.price) : "On request")}</dl>
+      ${p.desc ? `<p class="muted">${p.desc}</p>` : ""}
+      <a class="btn btn-dark block" href="${ENQ}" target="_blank" rel="noopener">Enquire About This Work</a>`);
+
+    const lot = (sale, l) => {
+      const A = HG.auction, s = A.status(sale, l), st = sale.past ? null : A.state(sale, l), c = st ? A.current(st) : 0;
+      show(`
+        <div class="qv-img"><img src="${HG.img(l.img)}" alt="${l.title}"></div>
+        <span class="eyebrow">Lot ${l.n} · ${sale.title}</span>
+        <p class="qv-artist">${l.artist}</p>
+        <h3 id="qvTitle" class="qv-title">${l.title}</h3>
+        <dl class="qv-specs">${row("Medium", l.medium)}${row("Size", l.dims)}${row("Estimate", A.money(l.estLow) + " – " + A.money(l.estHigh))}${s === "live" ? row(c ? "Current bid" : "Starting bid", A.money(c || l.start)) : ""}</dl>
+        <p class="muted">To bid on this lot or arrange a viewing, message our saleroom team.</p>
+        <a class="btn btn-dark block" href="${ENQ}" target="_blank" rel="noopener">Register Interest</a>`);
+    };
+
+    const goTo = (id) => {
+      closeAll(); closeQv();
+      const el = id && document.getElementById(id);
+      const y = el ? el.getBoundingClientRect().top + window.scrollY - ($(".site-header") ? $(".site-header").offsetHeight : 0) : 0;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    };
+    const route = (url) => {
+      const page = url.pathname.split("/").pop() || "index.html", q = url.searchParams;
+      if (page === "product.html") { const p = HG.byId(q.get("id")); return p ? work(p) : goTo("new"); }
+      if (page === "lot.html") {
+        const s = HG.sale && HG.sale(q.get("sale")), l = s && s.lots.find((x) => String(x.n) === q.get("lot"));
+        return l ? lot(s, l) : goTo("liveBand");
+      }
+      if (page === "shop.html") return goTo(SECTION[q.get("cat")] || (q.has("q") || q.has("new") || q.has("favs") ? "new" : "gallery"));
+      if (page === "auctions.html" || page === "sale.html") return goTo(document.getElementById("liveBand") ? "liveBand" : "gallery");
+      return goTo(url.hash.slice(1)); // index.html, welcome.html
+    };
+
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (window.innerWidth <= 900 && a.matches(".has-mega > a")) return; // mobile menu expands instead
+      const href = a.getAttribute("href");
+      if (href === "#") { e.preventDefault(); return; }
+      const url = new URL(href, location.href);
+      if (url.origin !== location.origin) return;
+      e.preventDefault();
+      route(url);
+    }, true);
+
+    $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); goTo("new"); });
+  }
+
   /* ---------- boot ---------- */
   document.addEventListener("DOMContentLoaded", async () => {
     $("#hg-header").outerHTML = header();
@@ -333,6 +406,8 @@
     });
 
     $("#newsForm").addEventListener("submit", (e) => { e.preventDefault(); e.target.reset(); toast("Thank you. You're on the list."); });
+
+    if (HG.landing) landing();
 
     // sticky header shadow
     const h = $(".site-header");

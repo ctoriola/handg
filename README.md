@@ -64,9 +64,16 @@ python3 -m http.server 8000
 Then open http://localhost:8000.
 
 ## Launch holding page
-Until the full site is ready, `vercel.json` sends every public visitor to `welcome.html`, a one-page introduction to the gallery. Pages under `assets/`, `preview.html` and `robots.txt` are still served so the welcome page works.
+Until the full site is ready, `vercel.json` sends every public visitor to `/welcome.html`. That address serves the normal homepage (`index.html`, through a Vercel rewrite), so the landing page always matches the homepage.
+
+On `/welcome.html`, `assets/js/app.js` switches on landing mode (`HG.landing`), and every link stays on the page:
+- Art, Vintage, Watches and Auction links (menu, pillars, footer, hero buttons) scroll to their section.
+- Works and auction lots open in a quick view with an Instagram enquiry button.
+- Search results open in the quick view, and pressing Enter scrolls to New to the Gallery.
+
+Pages under `assets/`, `preview.html` and `robots.txt` are still served.
 
 - **See the full site (developers):** open `/preview.html?key=<key>` once in each browser. The key is the `value` in `vercel.json`. It sets a cookie for one year.
 - **Turn preview off:** open `/preview.html?off`.
-- **Launch:** delete `vercel.json` (or its redirect) and push. Everyone then sees the full site.
+- **Launch:** delete `vercel.json` and push. Everyone then sees the full site.
 - The key is visible to anyone who reads this repository, so it hides the demo rather than locking it.
