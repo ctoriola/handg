@@ -212,7 +212,7 @@
       <div class="wrap footer-bottom">
         <p>© ${new Date().getFullYear()} Hare &amp; Grouse. All rights reserved.</p>
         <ul><li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li><li><a href="#">Cookies</a></li><li><a href="#">Accessibility</a></li></ul>
-        <ul class="social"><li><a href="https://www.instagram.com/hare_and_grouse/" target="_blank" rel="noopener">Instagram @hare_and_grouse</a></li></ul>
+        <ul class="social"><li><a href="https://www.instagram.com/hareandgrouse/" target="_blank" rel="noopener">Instagram @hareandgrouse</a></li></ul>
       </div>
     </footer>
     <aside class="drawer" id="bagDrawer" aria-label="Shopping bag" aria-hidden="true">

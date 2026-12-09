@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    {
+      "source": "/((?!welcome\\.html|preview\\.html|assets/|robots\\.txt).*)",
+      "missing": [{ "type": "cookie", "key": "hg_preview", "value": "7nEOCr0WauJC" }],
+      "destination": "/welcome.html",
+      "permanent": false
+    }
+  ]
+}

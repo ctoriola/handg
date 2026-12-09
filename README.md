@@ -54,7 +54,7 @@ For real sales, use **Supabase**. `docs/auction-supabase.sql` creates the tables
 - Journal article text.
 - `assets/js/auction-data.js`: auction sales and lots (samples).
 - The Visit section in `index.html` needs the gallery's full street address and opening hours.
-- The domain hareandgrouse.com, linked from the Instagram bio, did not resolve when checked, so it may need renewing.
+- hareandgrouse.com is live on Vercel. Public visitors are sent to `welcome.html` until launch (see "Launch holding page" below).
 - `assets/photos/`: stock photos from Unsplash. Replace them with photographs of the real works.
 
 ## Run locally
@@ -62,3 +62,11 @@ For real sales, use **Supabase**. `docs/auction-supabase.sql` creates the tables
 python3 -m http.server 8000
 ```
 Then open http://localhost:8000.
+
+## Launch holding page
+Until the full site is ready, `vercel.json` sends every public visitor to `welcome.html`, a one-page introduction to the gallery. Pages under `assets/`, `preview.html` and `robots.txt` are still served so the welcome page works.
+
+- **See the full site (developers):** open `/preview.html?key=<key>` once in each browser. The key is the `value` in `vercel.json`. It sets a cookie for one year.
+- **Turn preview off:** open `/preview.html?off`.
+- **Launch:** delete `vercel.json` (or its redirect) and push. Everyone then sees the full site.
+- The key is visible to anyone who reads this repository, so it hides the demo rather than locking it.

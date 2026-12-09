@@ -16,7 +16,7 @@ HG.categories = [
 
 HG.styles = ["Old Masters", "19th Century", "Modern", "Contemporary", "Abstract", "Mid-Century Modern", "Art Deco", "Scandinavian"];
 
-/* The gallery family, from @hare_and_grouse on Instagram.
+/* The gallery family, from @hareandgrouse on Instagram.
    img: a work by the artist (optional). Without one, a gold monogram of their initials is shown. */
 HG.artists = [
   { name: "Chidi Okoro", role: "Mixed-media relief painting", img: "hg-broken-rose.jpg", href: "shop.html?q=Chidi%20Okoro" },
