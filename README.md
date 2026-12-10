@@ -77,3 +77,18 @@ Pages under `assets/`, `preview.html` and `robots.txt` are still served.
 - **Turn preview off:** open `/preview.html?off`.
 - **Launch:** delete `vercel.json` and push. Everyone then sees the full site.
 - The key is visible to anyone who reads this repository, so it hides the demo rather than locking it.
+
+## Making changes safely
+hareandgrouse.com is live, so changes are reviewed before they reach it.
+
+| Branch | Deploys to | Purpose |
+|---|---|---|
+| `main` | hareandgrouse.com (Vercel production) | What visitors see |
+| any other branch | its own Vercel preview link | Work in progress, for review |
+
+1. Work happens on a separate branch, never directly on `main`.
+2. Each push gets a private Vercel preview link. It is posted on the commit and on the pull request.
+3. A pull request into `main` shows exactly what changed, file by file, with the preview link.
+4. Merging the pull request publishes it to hareandgrouse.com. To undo, use Vercel's Instant Rollback, or revert the pull request on GitHub.
+
+Preview links use the same welcome-page redirect, so open `/preview.html?key=<key>` once on a preview link to see the full site there.
