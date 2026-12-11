@@ -1,0 +1,39 @@
+HARE & GROUSE LOGO KIT
+Creating pantomaths through arts.
+
+Open Hare-and-Grouse-Brand-Guide.pdf for the full guide: logo versions, colours, spacing, fonts and do's and don'ts.
+
+WHAT IS IN EACH FOLDER
+
+1 Vector (SVG and PDF) - for print and design
+  Sharp at any size. Send these to printers, sign makers, engravers and designers.
+
+2 PNG transparent - Large 4000px (print, Canva)
+  Transparent background. Use in Canva, PowerPoint, Word and for large prints.
+
+3 PNG transparent - Small 1000px (web, email, documents)
+  Transparent background. Use on websites, in emails, documents and WhatsApp.
+
+4 On brand backgrounds (JPG)
+  The logo on green, cream, white or gold. Use for quick sharing and mock-ups.
+
+5 Social media and website
+  Profile pictures, Instagram post and story, link preview, LinkedIn, X and Facebook banners,
+  email signature, and favicons for the website.
+
+FILE NAMES
+  HG-[version]-[colour], for example HG-Primary-Gold.pdf
+  Versions: Primary (stacked), Horizontal, Monogram, Wordmark
+  Colours: Gold, Green, White, Black
+  White files look empty on a white screen. That is expected: they are for dark backgrounds.
+
+BRAND COLOURS
+  Deep Green   #031706   RGB 3, 23, 6       CMYK 87, 0, 74, 91
+  Gallery Gold #CD9A49   RGB 205, 154, 73   CMYK 0, 25, 64, 20
+  White        #FFFFFF
+  Cream        #F8F5EF   (supporting background)
+
+FONTS
+  Headings: Cormorant Garamond
+  Body: Jost
+  (Both free from Google Fonts.)

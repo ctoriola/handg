@@ -69,6 +69,21 @@
       </div>
     </section>
 
+    <!-- Upcoming event -->
+    <section class="band event-band" id="eventBand">
+      <img class="band-mono" src="assets/img/monogram.png" alt="">
+      <div class="wrap">
+        <a class="poster" href="events.html"><img src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960" loading="lazy"></a>
+        <div>
+          <span class="eyebrow" id="evEyebrow">Upcoming Event</span>
+          <h2 id="evTitle"></h2>
+          <p class="sub" id="evWhen"></p>
+          <p class="about" id="evAbout"></p>
+          <div class="actions-row" style="margin-top:28px"><a class="btn btn-gold" href="events.html#tickets">Buy Tickets</a><a class="btn btn-outline" href="events.html">Event Details</a></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Artists -->
     <section class="cream" id="artists">
       <div class="wrap">
@@ -101,7 +116,7 @@
       </div>
     </section>
 
-    <!-- Consign + advisory -->
+    <!-- Consign + curating -->
     <section style="padding-top:0" id="consign">
       <div class="wrap banner-pair">
         <div class="banner">
@@ -110,7 +125,7 @@
         </div>
         <div class="banner">
           <img src="assets/photos/study.jpg" alt="" loading="lazy">
-          <div><span class="eyebrow">Private Clients</span><h2>Art Advisory</h2><p>Collection building, interiors and private sales for collectors, designers and companies.</p><a class="btn btn-light" href="#">Book a Consultation</a></div>
+          <div><span class="eyebrow">For Homes &amp; Businesses</span><h2>Curating Your Space</h2><p>Our curators choose, frame and hang art for homes, offices, hotels and restaurants.</p><a class="btn btn-light" href="curating.html">Book a Consultation</a></div>
         </div>
       </div>
     </section>
@@ -145,6 +160,7 @@
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/events-data.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/auction.js"></script>
   <script>
@@ -164,6 +180,17 @@
       };
       drawBand();
       A.run(e => { if (e.type !== "room" || e.sale === sale) drawBand(); });
+
+      // upcoming event band (hidden once the last night has passed)
+      const ev = HG.events && HG.events[0];
+      if (!ev || Date.now() > HG.eventStart(ev.days[ev.days.length - 1], "23:59").getTime()) $("eventBand").remove();
+      else {
+        const first = ev.days[0], last = ev.days[ev.days.length - 1];
+        $("evEyebrow").textContent = Date.now() >= HG.eventStart(first, ev.startTime).getTime() ? "Happening Now" : "Upcoming Event";
+        $("evTitle").textContent = ev.title;
+        $("evWhen").textContent = `${HG.dayLabel(first, { day: "numeric", month: "long" })} to ${HG.dayLabel(last, { day: "numeric", month: "long", year: "numeric" })} · from 5:00 pm · ${ev.venue}, Abuja`;
+        $("evAbout").textContent = ev.summary;
+      }
 
       // rails
       $("newRail").innerHTML = HG.products.filter(p => p.cat === "art").map(HG.card).join("");
