@@ -115,10 +115,12 @@
         <a href="shop.html?cat=${c.slug}">${c.name}</a>
         <div class="mega">
           <div class="mega-inner">
-            <div><h4>${c.name}</h4><ul>${c.subs.map((s) => `<li><a href="shop.html?cat=${c.slug}&sub=${encodeURIComponent(s)}">${s}</a></li>`).join("")}<li><a class="all" href="shop.html?cat=${c.slug}">View all ${c.name}</a></li></ul></div>
-            <div><h4>Explore</h4><ul>
+            <div><h4>${c.mediums ? "Categories" : c.name}</h4><ul>${c.subs.map((s) => `<li><a href="shop.html?cat=${c.slug}&sub=${encodeURIComponent(s)}">${s}</a></li>`).join("")}<li><a class="all" href="shop.html?cat=${c.slug}">View all ${c.name}</a></li></ul></div>
+            <div><h4>${c.mediums ? "By Medium" : "Explore"}</h4><ul>
               <li><a href="shop.html?cat=${c.slug}&new=1">New to the Gallery</a></li>
-              ${HG.styles.slice(0, 5).map((s) => `<li><a href="shop.html?cat=${c.slug}&style=${encodeURIComponent(s)}">${s}</a></li>`).join("")}
+              ${c.mediums
+                ? c.mediums.map((m) => `<li><a href="shop.html?cat=${c.slug}&medium=${encodeURIComponent(m)}">${m}</a></li>`).join("")
+                : HG.styles.slice(0, 5).map((s) => `<li><a href="shop.html?cat=${c.slug}&style=${encodeURIComponent(s)}">${s}</a></li>`).join("")}
               <li><a href="auctions.html">${c.name} at Auction</a></li></ul></div>
             <a class="mega-feature" href="shop.html?cat=${c.slug}"><img src="${HG.img(c.feature)}" alt="" loading="lazy"><span>${c.name}<small>${c.blurb}</small></span></a>
           </div>
@@ -290,7 +292,7 @@
     q = q.trim().toLowerCase();
     if (!q) return [];
     return HG.products.filter((p) =>
-      [p.name, p.artist, p.cat, p.sub, p.style, p.material, p.period].join(" ").toLowerCase().includes(q));
+      [p.name, p.artist, p.cat, p.sub, p.medium, p.style, p.material, p.period].join(" ").toLowerCase().includes(q));
   }
   HG.search = search;
 

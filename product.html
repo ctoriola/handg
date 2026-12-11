@@ -80,6 +80,7 @@
           <div class="specs">
             <details open><summary>Details</summary>
               <dl>
+                ${p.cat === "art" ? `<dt>Category</dt><dd>${p.sub}</dd>${p.medium ? `<dt>Medium</dt><dd>${p.medium}</dd>` : ""}` : ""}
                 <dt>Dimensions</dt><dd>${p.dims}</dd>
                 <dt>Materials</dt><dd>${p.material}</dd>
                 <dt>Style</dt><dd>${p.style}</dd>

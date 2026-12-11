@@ -119,7 +119,7 @@
   <script>
     document.addEventListener("hg:ready", () => {
       const $ = (id) => document.getElementById(id);
-      $("styleChips").innerHTML = ["Contemporary African", "Abstract", "Portraits", "Landscapes", "Photography", "Sculpture", "Vintage & Mid-Century", "Classic & Old Masters"]
+      $("styleChips").innerHTML = ["Traditional African Art", "Modern African Art", "Contemporary African Art", "Fine Art", "Abstract", "Photography", "Sculpture", "Collectible Design", "Vintage & Mid-Century"]
         .map((s) => `<label><input type="checkbox" name="styles[]" value="${s}"><span>${s}</span></label>`).join("");
 
       const images = HG.imagePicker($("curateImages"), $("curateThumbs"), { max: 8 });

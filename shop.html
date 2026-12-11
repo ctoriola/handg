@@ -23,6 +23,8 @@
       <aside class="filters" id="filters" aria-label="Filters">
         <h3>Refine Results</h3>
         <details class="filter" open><summary>Category</summary><div class="opts" id="fCat"></div></details>
+        <details class="filter" open id="fSubWrap"><summary>Art Category</summary><div class="opts" id="fSub"></div></details>
+        <details class="filter" id="fMediumWrap"><summary>Medium</summary><div class="opts" id="fMedium"></div></details>
         <details class="filter" open><summary>Price</summary><div class="opts">
           <div class="price-range"><input type="number" id="fMin" placeholder="Min" min="0"><span>–</span><input type="number" id="fMax" placeholder="Max" min="0"></div>
         </div></details>
@@ -68,6 +70,7 @@
       const state = {
         cats: new Set(qs.get("cat") ? [qs.get("cat")] : []),
         sub: qs.get("sub") || "",
+        mediums: new Set(qs.get("medium") ? [qs.get("medium")] : []),
         styles: new Set(qs.get("style") ? [qs.get("style")] : []),
         dealers: new Set(qs.get("artist") ? [qs.get("artist")] : []),
         sale: qs.has("sale"), isNew: qs.has("new"), fav: qs.has("favs"),
@@ -79,6 +82,22 @@
         const n = HG.products.filter(p => p.cat === c.slug).length;
         return `<label><input type="checkbox" value="${c.slug}" ${state.cats.has(c.slug) ? "checked" : ""}> ${c.name} <span class="muted">(${n})</span></label>`;
       }).join("");
+      // art categories (single choice) and mediums
+      const art = HG.categories.find(c => c.slug === "art");
+      const drawSubs = () => {
+        $("fSub").innerHTML = `<label><input type="radio" name="fSub" value="" ${state.sub ? "" : "checked"}> All Art</label>` +
+          art.subs.map(s => {
+            const n = HG.products.filter(p => p.cat === "art" && p.sub === s).length;
+            return `<label><input type="radio" name="fSub" value="${s}" ${state.sub === s ? "checked" : ""}> ${s} <span class="muted">(${n})</span></label>`;
+          }).join("");
+      };
+      drawSubs();
+      $("fMedium").innerHTML = art.mediums.map(m => `<label><input type="checkbox" value="${m}" ${state.mediums.has(m) ? "checked" : ""}> ${m}</label>`).join("");
+      $("fSub").addEventListener("change", e => {
+        state.sub = e.target.value;
+        if (state.sub) { state.cats.clear(); state.cats.add("art"); document.querySelectorAll("#fCat input").forEach(i => i.checked = i.value === "art"); }
+        render();
+      });
       $("fStyle").innerHTML = HG.styles.map(s => `<label><input type="checkbox" value="${s}" ${state.styles.has(s) ? "checked" : ""}> ${s}</label>`).join("");
       $("fDealer").innerHTML = [...new Set(HG.products.filter(p => p.artistId).map(p => p.artist))].map(a => `<label><input type="checkbox" value="${a}" ${state.dealers.has(a) ? "checked" : ""}> ${a}</label>`).join("");
       $("fMin").placeholder = "Min " + HG.sym(); $("fMax").placeholder = "Max " + HG.sym();
@@ -86,10 +105,10 @@
 
       const bindSet = (id, set) => $(id).addEventListener("change", e => {
         e.target.checked ? set.add(e.target.value) : set.delete(e.target.value);
-        if (id === "fCat") state.sub = "";
+        if (id === "fCat") { state.sub = ""; drawSubs(); }
         render();
       });
-      bindSet("fCat", state.cats); bindSet("fStyle", state.styles); bindSet("fDealer", state.dealers);
+      bindSet("fCat", state.cats); bindSet("fMedium", state.mediums); bindSet("fStyle", state.styles); bindSet("fDealer", state.dealers);
       $("fSale").onchange = e => { state.sale = e.target.checked; render(); };
       $("fNew").onchange = e => { state.isNew = e.target.checked; render(); };
       $("fFav").onchange = e => { state.fav = e.target.checked; render(); };
@@ -103,6 +122,7 @@
         let list = state.q ? HG.search(state.q) : HG.products.slice();
         if (state.cats.size) list = list.filter(p => state.cats.has(p.cat));
         if (state.sub) list = list.filter(p => p.sub === state.sub);
+        if (state.mediums.size) list = list.filter(p => state.mediums.has(p.medium));
         if (state.styles.size) list = list.filter(p => state.styles.has(p.style));
         if (state.dealers.size) list = list.filter(p => state.dealers.has(p.artist));
         if (state.sale) list = list.filter(p => p.sale);
@@ -116,7 +136,10 @@
 
         // title + crumbs
         const one = state.cats.size === 1 ? [...state.cats][0] : null;
-        let title = state.q ? `Results for “${state.q}”` : state.fav ? "My Favorites" : state.sub || (one ? HG.catName(one) : state.styles.size === 1 ? [...state.styles][0] : state.sale ? "Sale" : state.isNew ? "New to the Gallery" : "All Items");
+        // art filters only apply when browsing art (or everything)
+        const showArt = !state.cats.size || state.cats.has("art");
+        $("fSubWrap").hidden = $("fMediumWrap").hidden = !showArt;
+        let title = state.q ? `Results for “${state.q}”` : state.fav ? "My Favorites" : state.sub || (state.mediums.size === 1 ? [...state.mediums][0] : one ? HG.catName(one) : state.styles.size === 1 ? [...state.styles][0] : state.sale ? "Sale" : state.isNew ? "New to the Gallery" : "All Items");
         $("title").textContent = title;
         document.title = title + " | Hare & Grouse";
         $("intro").textContent = one
@@ -128,6 +151,7 @@
         // chips
         const chips = [];
         if (state.sub) chips.push(["sub", "", state.sub]);
+        state.mediums.forEach(m => chips.push(["mediums", m, m]));
         state.styles.forEach(s => chips.push(["styles", s, s]));
         state.dealers.forEach(d => chips.push(["dealers", d, d]));
         if (state.q) chips.push(["q", "", `“${state.q}”`]);
@@ -135,14 +159,17 @@
         $("count").textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
 
         $("results").innerHTML = list.length ? list.map(HG.card).join("") :
-          `<div class="no-results" style="grid-column:1/-1"><h2>Nothing here just yet</h2><p class="muted">Try removing a filter, or <a class="link" href="shop.html">browse everything</a>.</p></div>`;
+          (state.sub && !state.q
+            ? `<div class="no-results" style="grid-column:1/-1"><h2>New works coming soon</h2><p class="muted">We're adding works to ${state.sub}. Looking for something specific? <a class="link" href="curating.html#enquire">Ask our curators</a>, or <a class="link" href="shop.html?cat=art">browse all art</a>.</p></div>`
+            : `<div class="no-results" style="grid-column:1/-1"><h2>Nothing here just yet</h2><p class="muted">Try removing a filter, or <a class="link" href="shop.html">browse everything</a>.</p></div>`);
       }
 
       $("chips").addEventListener("click", e => {
         const c = e.target.closest(".chip"); if (!c) return;
         const k = c.dataset.k;
         if (k === "sub" || k === "q") state[k] = ""; else state[k].delete(c.dataset.v);
-        document.querySelectorAll(`#fStyle input, #fDealer input`).forEach(i => i.checked = state.styles.has(i.value) || state.dealers.has(i.value));
+        document.querySelectorAll(`#fStyle input, #fDealer input, #fMedium input`).forEach(i => i.checked = state.styles.has(i.value) || state.dealers.has(i.value) || state.mediums.has(i.value));
+        if (k === "sub") drawSubs();
         render();
       });
 
