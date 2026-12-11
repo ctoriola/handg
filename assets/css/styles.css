@@ -825,3 +825,13 @@ section { padding: 72px 0; }
   .thumbs { grid-template-columns: repeat(3, 1fr); }
   .page-hero { min-height: 400px; }
 }
+
+/* six-item main nav: tighten on mid-size screens so it stays on one line */
+@media (min-width: 901px) and (max-width: 1280px) {
+  .main-nav > ul { gap: 4px 40px; }
+  .main-nav > ul > li > a { letter-spacing: .16em; }
+}
+@media (min-width: 901px) and (max-width: 1040px) {
+  .main-nav > ul { gap: 4px 26px; padding: 0 20px; }
+  .main-nav > ul > li > a { font-size: 12px; letter-spacing: .12em; }
+}

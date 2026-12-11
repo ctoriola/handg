@@ -149,8 +149,6 @@
         <a class="tb-extra" href="index.html#journal">The Journal</a>
         <a class="tb-extra" href="index.html#consign">Consign</a>
         <a href="for-artists.html">For Artists</a>
-        <a href="events.html">Events &amp; Tickets</a>
-        <a class="tb-extra" href="curating.html">Curating Your Space</a>
         <a class="tb-extra" href="auctions.html#mybids">My Bids</a>
         <label class="cur"><span class="sr">Currency</span>
           <select id="currency">${Object.keys(RATES).map((k) => `<option value="${k}" ${k === HG.currency ? "selected" : ""}>${RATES[k].s} ${k}</option>`).join("")}</select>
@@ -180,10 +178,10 @@
         <ul>
           ${HG.categories.map(mega).join("")}
           ${auctionMega}
-        </ul>
-        <ul class="nav-secondary only-mobile">
           <li><a href="events.html">Events &amp; Tickets</a></li>
           <li><a href="curating.html">Curating Your Space</a></li>
+        </ul>
+        <ul class="nav-secondary only-mobile">
           <li><a href="for-artists.html">For Artists</a></li>
           <li><a href="index.html#journal">The Journal</a></li>
           <li><a href="index.html#consign">Consign</a></li>
