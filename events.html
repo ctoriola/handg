@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Events &amp; Tickets | Hare &amp; Grouse</title>
+  <meta name="description" content="A Night in 1960: four nights at Hare & Grouse, 14B Accra Street, Wuse Zone 5, Abuja, 19 to 22 December 2026 from 5 pm. Buy Regular and VIP tickets.">
+  <meta name="theme-color" content="#031706">
+  <meta property="og:title" content="A Night in 1960 | Hare & Grouse">
+  <meta property="og:description" content="Hare and Grouse presents A Night in 1960. 19 to 22 December 2026, from 5 pm, Wuse Zone 5, Abuja.">
+  <meta property="og:image" content="assets/photos/event-night-in-1960.jpg">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="event-hero" style="padding:0">
+      <img class="band-mono" src="assets/img/monogram-white.png" alt="">
+      <div class="wrap">
+        <figure class="poster" style="margin:0"><img id="poster" src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960"></figure>
+        <div>
+          <span class="eyebrow">Upcoming Event</span>
+          <h1 id="evTitle">A Night in 1960</h1>
+          <p id="evPresenter">Hare and Grouse presents</p>
+          <p class="about" id="evSummary"></p>
+          <div class="event-facts" id="evFacts"></div>
+          <div id="evClock"></div>
+          <div class="actions-row" style="display:flex;flex-wrap:wrap;gap:12px">
+            <a class="btn btn-gold" href="#tickets">Buy Tickets</a>
+            <a class="btn btn-ghost" id="mapLink" target="_blank" rel="noopener">Get Directions</a>
+            <button class="btn btn-ghost" id="calBtn" type="button">Add to Calendar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cream" id="tickets">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><span class="eyebrow">Tickets</span><h2>Choose your pass</h2>
+            <p>Day passes are for one night of your choice. 4-day passes cover all four nights.</p></div>
+        </div>
+        <div class="tickets-wrap">
+          <div class="ticket-list" id="ticketList"></div>
+          <aside class="order" id="order" aria-live="polite">
+            <h3>Your Order</h3>
+            <div id="orderBody"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="sec-head"><div><span class="eyebrow">Good to Know</span><h2>Before you come</h2></div></div>
+        <div class="good-to-know" id="goodToKnow"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><span class="eyebrow">At the Gallery</span><h2>More from Hare &amp; Grouse</h2>
+            <p>Private viewings, artist talks and music evenings. Follow us on Instagram to hear about the next one first.</p></div>
+          <a class="btn btn-outline" href="https://www.instagram.com/hareandgrouse/" target="_blank" rel="noopener">Follow @hareandgrouse</a>
+        </div>
+        <div class="info-grid three" style="background:var(--green-3);border-color:var(--green-3)">
+          <div class="info" style="background:var(--green)"><span class="no" style="color:var(--gold)">I</span><h3 style="color:#fff">Private Viewings</h3><p style="color:#b9c4bb">See the collection with a curator, by appointment.</p><a class="text-link" style="color:var(--gold)" href="index.html#visit">Book a Viewing</a></div>
+          <div class="info" style="background:var(--green)"><span class="no" style="color:var(--gold)">II</span><h3 style="color:#fff">Online Auctions</h3><p style="color:#b9c4bb">Timed sales you can follow and bid on from anywhere.</p><a class="text-link" style="color:var(--gold)" href="auctions.html">The Saleroom</a></div>
+          <div class="info" style="background:var(--green)"><span class="no" style="color:var(--gold)">III</span><h3 style="color:#fff">For Artists</h3><p style="color:#b9c4bb">Apply to exhibit and join the Hare &amp; Grouse family.</p><a class="text-link" style="color:var(--gold)" href="for-artists.html">Apply to Exhibit</a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/events-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    document.addEventListener("hg:ready", () => {
+      const $ = (id) => document.getElementById(id);
+      const ev = HG.event("night-in-1960");
+      const first = HG.eventStart(ev.days[0], ev.startTime);
+      const lastNightEnd = new Date(HG.eventStart(ev.days[ev.days.length - 1], "23:59").getTime());
+      const range = `${HG.dayLabel(ev.days[0], { weekday: "short", day: "numeric" })} – ${HG.dayLabel(ev.days[ev.days.length - 1], { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
+      const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${ev.venue}, ${ev.address}`);
+      const from = Math.min(...ev.tickets.map((t) => t.price));
+
+      $("evSummary").textContent = ev.summary;
+      $("evFacts").innerHTML = `
+        <div><small>Dates</small><strong>${range}</strong></div>
+        <div><small>Time</small><strong>From 5:00 pm each night</strong></div>
+        <div><small>Tickets from</small><strong>${HG.naira(from)}</strong></div>
+        <div style="grid-column:1/-1"><small>Venue</small><strong>${ev.venue}, ${ev.address}</strong></div>`;
+      $("mapLink").href = mapUrl;
+
+      // countdown to the first night, then "on now", then "ended"
+      const clock = () => {
+        const now = Date.now();
+        if (now < first) {
+          let s = Math.floor((first - now) / 1000);
+          const d = Math.floor(s / 86400); s -= d * 86400;
+          const h = Math.floor(s / 3600); s -= h * 3600;
+          const m = Math.floor(s / 60); s -= m * 60;
+          $("evClock").innerHTML = `<div class="countdown" aria-label="Time until the first night">
+            ${[[d, "Days"], [h, "Hours"], [m, "Mins"], [s, "Secs"]].map(([v, l]) => `<div><b>${String(v).padStart(2, "0")}</b><span>${l}</span></div>`).join("")}</div>`;
+        } else if (now <= lastNightEnd) {
+          $("evClock").innerHTML = `<span class="event-status"><span class="live-dot"></span> Happening now · doors from 5 pm</span>`;
+        } else {
+          $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming.</span>`;
+        }
+      };
+      clock(); setInterval(clock, 1000);
+
+      // add to calendar (.ics): one entry per night, starting 5 pm Abuja time
+      $("calBtn").addEventListener("click", () => {
+        const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+        const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Hare & Grouse//Events//EN", "CALSCALE:GREGORIAN",
+          ...ev.days.flatMap((day, i) => ["BEGIN:VEVENT", `UID:${ev.id}-${i}@hareandgrouse.com`, `DTSTAMP:${stamp(new Date())}`,
+            `DTSTART:${stamp(HG.eventStart(day, ev.startTime))}`, `SUMMARY:${ev.title} (Night ${i + 1}) · Hare & Grouse`,
+            `LOCATION:${(ev.venue + ", " + ev.address).replace(/,/g, "\\,")}`, `DESCRIPTION:Doors from 5 pm. Tickets: https://www.hareandgrouse.com/events.html`, "END:VEVENT"]),
+          "END:VCALENDAR"].join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+        a.download = "A-Night-in-1960-Hare-and-Grouse.ics"; a.click();
+      });
+
+      // ---------- tickets ----------
+      const open = (day) => Date.now() <= HG.eventStart(day, "23:59").getTime();
+      const openDays = ev.days.filter(open);
+      const dayPrice = { Regular: ev.tickets.find((t) => t.id === "regular-day").price, VIP: ev.tickets.find((t) => t.id === "vip-day").price };
+      const qty = {};
+      $("ticketList").innerHTML = ev.tickets.map((t) => {
+        const saving = t.days > 1 ? dayPrice[t.tier] * t.days - t.price : 0;
+        const soldOut = t.days > 1 ? Date.now() > first.getTime() : !openDays.length;
+        qty[t.id] = 1;
+        return `<article class="ticket ${t.tier === "VIP" ? "vip" : ""}" data-t="${t.id}">
+          <div><span class="tag">${t.tier} · ${t.days > 1 ? "All 4 nights" : "1 night"}</span><h3>${t.name}</h3><p class="desc">${t.desc}</p>
+            <ul>${t.perks.map((p) => `<li>${p}</li>`).join("")}</ul></div>
+          <div class="price"><strong>${HG.naira(t.price)}</strong><small>per person${HG.nairaAlt(t.price) ? " · " + HG.nairaAlt(t.price) : ""}</small>
+            ${saving > 0 ? `<span class="save">Save ${HG.naira(saving)} compared with four day passes</span>` : ""}</div>
+          <div class="buy">
+            ${t.days === 1 ? `<label class="sr" for="day-${t.id}">Night</label><select id="day-${t.id}" ${soldOut ? "disabled" : ""}>${ev.days.map((d) => `<option value="${d}" ${open(d) ? "" : "disabled"}>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}${open(d) ? "" : " (passed)"}</option>`).join("")}</select>` : ""}
+            <div class="qty" role="group" aria-label="Quantity"><button type="button" data-q="-1" aria-label="Fewer">−</button><output>1</output><button type="button" data-q="1" aria-label="More">+</button></div>
+            <button class="btn btn-dark" type="button" data-add ${soldOut ? "disabled" : ""}>${soldOut ? "No longer available" : "Add to Order"}</button>
+          </div></article>`;
+      }).join("");
+      ev.tickets.filter((t) => t.days === 1).forEach((t) => { const s = $("day-" + t.id); if (s && openDays[0]) s.value = openDays[0]; });
+
+      let lines = [];
+      const MAX = 10;
+      const total = () => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+      const drawOrder = () => {
+        const tot = total();
+        $("orderBody").innerHTML = (lines.length ? `<div class="order-lines">${lines.map((l, i) => `
+            <div class="order-line"><span>${l.qty} × ${l.name}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
+              <small>${l.day ? HG.dayLabel(l.day, { weekday: "long", day: "numeric", month: "long" }) : "19 – 22 December, all four nights"}</small>
+              <button type="button" data-remove-line="${i}">Remove</button></div>`).join("")}</div>`
+            : `<p class="order-empty">Choose a pass and press Add to Order.</p>`) + `
+          <div class="order-total"><span>Total</span><div><strong>${HG.naira(tot)}</strong>${tot && HG.nairaAlt(tot) ? `<small>${HG.nairaAlt(tot)}</small>` : ""}</div></div>
+          <form id="buyerForm" novalidate>
+            <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name"></label>
+            <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email"><span class="hint">Your tickets are sent here.</span></label>
+            <label class="field"><span>Phone / WhatsApp <em>*</em></span><input name="phone" type="tel" required autocomplete="tel" placeholder="+234"></label>
+            <label class="check field"><input type="checkbox" name="consent" required><span>I agree to the event terms and to Hare &amp; Grouse contacting me about this order.</span></label>
+            <button class="btn btn-gold" ${lines.length ? "" : "disabled"}>Continue to Payment</button>
+            <p class="form-error" id="orderErr"></p>
+            <p class="secure">Payments are processed securely. Prices in Nigerian naira.</p>
+          </form>`;
+        $("buyerForm").addEventListener("submit", checkout);
+      };
+
+      $("ticketList").addEventListener("click", (e) => {
+        const card = e.target.closest(".ticket"); if (!card) return;
+        const t = ev.tickets.find((x) => x.id === card.dataset.t);
+        const q = e.target.closest("[data-q]");
+        if (q) {
+          qty[t.id] = Math.min(MAX, Math.max(1, qty[t.id] + +q.dataset.q));
+          card.querySelector("output").textContent = qty[t.id];
+          card.querySelector('[data-q="-1"]').disabled = qty[t.id] <= 1;
+          card.querySelector('[data-q="1"]').disabled = qty[t.id] >= MAX;
+        }
+        if (e.target.closest("[data-add]")) {
+          const day = t.days === 1 ? $("day-" + t.id).value : null;
+          const same = lines.find((l) => l.ticket === t.id && l.day === day);
+          if (same) same.qty = Math.min(MAX, same.qty + qty[t.id]);
+          else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price });
+          drawOrder();
+          HG.toast(`${qty[t.id]} × ${t.name} added`);
+          if (window.innerWidth <= 1100) $("order").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+      $("orderBody").addEventListener("click", (e) => {
+        const r = e.target.closest("[data-remove-line]");
+        if (r) { lines.splice(+r.dataset.removeLine, 1); drawOrder(); }
+      });
+
+      async function checkout(e) {
+        e.preventDefault();
+        const form = e.target, err = $("orderErr");
+        err.textContent = "";
+        if (!lines.length) { err.textContent = "Add at least one pass to your order."; return; }
+        if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
+        const btn = form.querySelector("button.btn"); btn.disabled = true; btn.textContent = "Please wait…";
+        const buyer = HG.formData(form);
+        try {
+          const res = await HG.api.submit("ticket_order", {
+            event: ev.id, currency: "NGN", total: total(), consent: true,
+            buyer: { name: buyer.name, email: buyer.email, phone: buyer.phone },
+            items: lines.map((l) => ({ ticket: l.ticket, name: l.name, day: l.day, qty: l.qty, unitPrice: l.unitPrice, total: l.qty * l.unitPrice }))
+          });
+          if (res.paymentUrl) { location.href = res.paymentUrl; return; }
+          const tot = total();
+          const summary = lines.map((l) => `${l.qty} × ${l.name}${l.day ? " (" + HG.dayLabel(l.day) + ")" : ""}`).join(", ");
+          lines = [];
+          HG.formDone(form, { title: "Order received", ref: res.ref, local: res.local,
+            text: `${summary}. Total ${HG.naira(tot)}. We'll email ${buyer.email} with payment details and your tickets.` });
+          $("orderBody").querySelector(".order-lines")?.remove();
+          $("orderBody").querySelector(".order-total")?.remove();
+        } catch (x) {
+          err.textContent = x.message || "Something went wrong. Please try again.";
+          btn.disabled = false; btn.textContent = "Continue to Payment";
+        }
+      }
+      drawOrder();
+
+      $("goodToKnow").innerHTML = `
+        <div><h4>Where</h4><p>${ev.venue}, ${ev.address}. <a class="link" href="${mapUrl}" target="_blank" rel="noopener">Open in Maps</a></p></div>
+        <div><h4>When</h4><p>${ev.days.map((d) => HG.dayLabel(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")}. Doors open at 5 pm each night.</p></div>
+        <div><h4>Dress the part</h4><p>Come dressed for 1960: agbada, iro and buba, gele, sharp suits and vintage prints.</p></div>
+        <div><h4>Your tickets</h4><p>Tickets are per person. Show the ticket we email you, on your phone or printed, at the door.</p></div>`;
+    });
+  </script>
+</body>
+</html>
