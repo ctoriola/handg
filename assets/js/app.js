@@ -116,6 +116,9 @@
   };
 
   /* ---------- header ---------- */
+  // the auction menu's "Current Sales" (filled once the sales are loaded from the backend)
+  const navSales = (sales) => sales.filter((s) => !s.past && (s.lots || []).some((l) => l.status !== "closed")).map((s) => `<li><a href="sale.html?id=${encodeURIComponent(s.id)}">${String(s.title).replace(/</g, "&lt;")}</a></li>`).join("");
+
   function header() {
     const mega = (c) => `
       <li class="has-mega">
@@ -145,7 +148,7 @@
               <li><a href="auctions.html#mybids">My Bids &amp; Watchlist</a></li>
               <li><a href="auctions.html#how">How to Bid</a></li>
               <li><a href="index.html#consign">Consign to Auction</a></li></ul></div>
-            <div><h4>Current Sales</h4><ul>${sales.map((s) => `<li><a href="sale.html?id=${s.id}">${s.title}</a></li>`).join("")}</ul></div>
+            <div><h4>Current Sales</h4><ul id="navSales">${navSales(sales)}</ul></div>
             <a class="mega-feature" href="auctions.html"><img src="${HG.img("gallery-auction.jpg")}" alt="" loading="lazy"><span>The Saleroom<small>Bid live online from anywhere in the world.</small></span></a>
           </div>
         </div>
@@ -382,6 +385,10 @@
       // prices are shown at the gallery's own rates (Admin > Currency), the ones used to charge
       HG.fx = { rates: { ...HG.backend.rates, USD: 1 }, updated: Date.now(), source: "Hare & Grouse", fetched: Date.now(), stale: false, own: true };
     }
+    // auction pages load the sales themselves (auction.js); elsewhere fetch them for the menu and search
+    const fillSales = () => { const ul = $("#navSales"); if (ul) ul.innerHTML = navSales(HG.sales || []); };
+    if (HG.auction) fillSales();
+    else if (HG.backend && HG.backend.url) HG.http("/api/v2/hg/auctions", { auth: false }).then((r) => { HG.sales = r.sales || []; fillSales(); }).catch(() => {});
     updateCounts();
     renderBag();
     $("#fxNote").textContent = HG.fxNote();

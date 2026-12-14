@@ -54,7 +54,7 @@
 
     <section class="cream">
       <div class="wrap trust-grid">
-        <div class="trust" style="border:0;padding:0"><h4>Buyer's Premium</h4><p>A premium of 25% is added to the hammer price of every lot. Applicable taxes are charged on the premium.</p></div>
+        <div class="trust" style="border:0;padding:0"><h4>Buyer's Premium</h4><p>A premium of <span data-premium>25</span>% is added to the hammer price of every lot. Applicable taxes are charged on the premium.</p></div>
         <div class="trust" style="border:0;padding:0"><h4>Condition Reports</h4><p>Every lot is offered as seen. Request a detailed condition report or more photographs from our specialists.</p></div>
         <div class="trust" style="border:0;padding:0"><h4>Payment</h4><p>Invoices are issued as soon as each lot closes and are payable within 7 days by card, transfer or Paystack.</p></div>
         <div class="trust" style="border:0;padding:0"><h4>Collection &amp; Shipping</h4><p>Collect from the gallery by appointment, or we'll arrange insured fine-art shipping to your door.</p></div>
@@ -72,7 +72,11 @@
   <script>
     document.addEventListener("hg:ready", () => {
       const $ = id => document.getElementById(id), A = HG.auction;
-      const sale = HG.sale(new URLSearchParams(location.search).get("id")) || HG.sales[0];
+      const sale = HG.sale(new URLSearchParams(location.search).get("id")) || HG.sales.find(s => A.saleStatus(s) !== "closed") || HG.sales[0];
+      if (!sale) {
+        document.querySelector("main").innerHTML = `<section class="container no-results" style="padding:120px 0"><h2>No sales right now</h2><p class="muted">Sign up to our newsletter to hear about the next one.</p></section>`;
+        return;
+      }
       let show = "all", q = "", sort = "lot";
 
       document.title = sale.title + " | Hare & Grouse Auctions";
@@ -85,7 +89,7 @@
         const st = A.saleStatus(sale), now = Date.now();
         $("saleStatus").innerHTML = (st === "live" ? '<span class="live-dot"></span>&nbsp; Live online auction' : st === "upcoming" ? "Upcoming online auction" : "Auction results") + ` · Sale ${sale.code}`;
         const sold = sale.lots.filter(l => A.status(sale, l) === "closed" && A.result(sale, l).sold);
-        const total = sold.reduce((n, l) => n + (sale.past ? A.result(sale, l).price : A.withPremium(A.result(sale, l).price)), 0);
+        const total = sold.reduce((n, l) => n + A.withPremium(A.result(sale, l).price, sale), 0);
         $("saleMeta").innerHTML = st === "live"
           ? `<div><small>Lots begin closing in</small><strong data-sale-cd>${A.fmt(A.saleStart(sale) - now)}</strong></div>
              <div><small>First lot closes</small><strong>${A.date(A.saleStart(sale))}</strong></div>
@@ -100,18 +104,18 @@
              <div><small>Lots</small><strong>${sale.lots.length}</strong></div>`;
         const r = A.reg();
         $("regBanner").innerHTML = st === "closed" ? "" : r
-          ? `<div class="reg-banner"><span>Bidding as <strong>${r.name}</strong> · Paddle <strong>${r.paddle}</strong></span><a class="link" href="auctions.html#mybids">My bids</a></div>`
+          ? `<div class="reg-banner"><span>Bidding as <strong>${A.esc(r.name)}</strong> · Paddle <strong>${r.paddle}</strong></span><a class="link" href="auctions.html#mybids">My bids</a></div>`
           : `<div class="reg-banner"><span><strong>Register to bid in this sale.</strong> Free, and it covers every online auction.</span><button class="btn btn-dark" data-register style="height:40px">Register to Bid</button></div>`;
       };
 
       const render = () => {
         header();
         let lots = sale.lots.slice();
-        if (q) lots = lots.filter(l => (l.title + " " + l.artist + " " + l.medium).toLowerCase().includes(q));
+        if (q) lots = lots.filter(l => [l.title, l.artist, l.medium].join(" ").toLowerCase().includes(q));
         if (show === "open") lots = lots.filter(l => A.status(sale, l) !== "closed");
-        if (show === "mine") lots = lots.filter(l => !sale.past && A.youBid(A.state(sale, l)));
-        if (show === "watch") lots = lots.filter(l => !sale.past && A.watching(sale, l));
-        const bidsOf = l => sale.past ? l.bids : A.state(sale, l).bids.length;
+        if (show === "mine") lots = lots.filter(l => !!l.yours);
+        if (show === "watch") lots = lots.filter(l => l.watching);
+        const bidsOf = l => l.bids;
         if (sort === "closing") lots.sort((a, b) => A.endsAt(sale, a) - A.endsAt(sale, b));
         if (sort === "low") lots.sort((a, b) => a.estLow - b.estLow);
         if (sort === "high") lots.sort((a, b) => b.estLow - a.estLow);

@@ -171,7 +171,7 @@
       // live auction band: first live sale, its next four lots to close
       const sale = HG.sales.find(s => A.saleStatus(s) === "live") || HG.sales.find(s => A.saleStatus(s) === "upcoming");
       const drawBand = () => {
-        if (!sale) { $("liveBand").remove(); return; }
+        if (!sale) { $("liveBand")?.remove(); return; }
         const open = sale.lots.filter(l => A.status(sale, l) !== "closed");
         const lots = (open.length ? open : sale.lots).slice(0, 4);
         $("bandTitle").textContent = sale.title;

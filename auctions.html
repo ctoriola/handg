@@ -46,7 +46,7 @@
           <div class="step"><h3>Register</h3><p>Create a free paddle in under a minute. One registration covers every online sale.</p></div>
           <div class="step"><h3>Set your maximum</h3><p>Enter the most you're willing to pay. We bid on your behalf, one increment at a time, only when someone bids against you.</p></div>
           <div class="step"><h3>Watch the close</h3><p>Lots close one by one. A bid in the final two minutes extends that lot by two minutes, so everyone gets a fair chance.</p></div>
-          <div class="step"><h3>Win &amp; collect</h3><p>Winners receive an invoice for the hammer price plus a 25% buyer's premium. We arrange insured delivery worldwide.</p></div>
+          <div class="step"><h3>Win &amp; collect</h3><p>Winners receive an invoice for the hammer price plus a <span data-premium>25</span>% buyer's premium. We arrange insured delivery worldwide.</p></div>
         </div>
       </div>
     </section>
@@ -77,7 +77,7 @@
       const regBanner = () => {
         const r = A.reg();
         $("regBanner").innerHTML = r
-          ? `<div class="reg-banner"><span>You're registered to bid as <strong>${r.name}</strong> · Paddle <strong>${r.paddle}</strong></span><button class="link" data-tab-go="mybids">View my bids</button></div>`
+          ? `<div class="reg-banner"><span>You're registered to bid as <strong>${A.esc(r.name)}</strong> · Paddle <strong>${r.paddle}</strong></span><button class="link" data-tab-go="mybids">View my bids</button></div>`
           : `<div class="reg-banner"><span><strong>Register once to bid in every sale.</strong> It's free and takes under a minute.</span><button class="btn btn-dark" data-register style="height:40px">Register to Bid</button></div>`;
         const h = $("heroReg"); h.textContent = r ? `Paddle ${r.paddle}` : "Register to Bid"; h.toggleAttribute("data-register", !r);
       };
@@ -94,9 +94,9 @@
         return `<article class="sale-card">
           <a class="sale-img" href="sale.html?id=${s.id}"><img src="${HG.img(s.img)}" alt="" loading="lazy"></a>
           <div class="sale-body">
-            <span class="sale-status">${status} · Sale ${s.code}</span>
-            <h2><a href="sale.html?id=${s.id}">${s.title}</a></h2>
-            <p class="muted">${s.intro}</p>
+            <span class="sale-status">${status} · Sale ${A.esc(s.code)}</span>
+            <h2><a href="sale.html?id=${encodeURIComponent(s.id)}">${A.esc(s.title)}</a></h2>
+            <p class="muted">${A.esc(s.intro)}</p>
             <div class="sale-facts"><div><small>Lots</small><span>${s.lots.length}</span></div>${when}</div>
             <div class="sale-actions"><a class="btn btn-dark" href="sale.html?id=${s.id}">${cta}</a>${st !== "closed" && !A.reg() ? '<button class="btn btn-outline" data-register>Register</button>' : ""}</div>
           </div>

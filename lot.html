@@ -49,7 +49,7 @@
           <details><summary>Condition Report</summary><p class="txt" id="dCond"></p><p class="txt"><button class="link" id="askCond">Request a full condition report</button></p></details>
           <details><summary>Provenance</summary><p class="txt" id="dProv"></p></details>
           <details><summary>Buyer's Premium &amp; Payment</summary>
-            <p class="txt">A buyer's premium of 25% is added to the hammer price. Invoices are issued when the lot closes and are payable within 7 days by card, bank transfer or Paystack. Shipping is quoted separately and fully insured.</p>
+            <p class="txt">A buyer's premium of <span data-premium>25</span>% is added to the hammer price. Invoices are issued when the lot closes and are payable within <span data-pay-days>3</span> days by card or bank transfer. Shipping is quoted separately and fully insured.</p>
           </details>
         </div>
 
@@ -76,138 +76,163 @@
   <script src="assets/js/auction.js"></script>
   <script>
     document.addEventListener("hg:ready", () => {
-      const $ = id => document.getElementById(id), A = HG.auction, qs = new URLSearchParams(location.search);
-      const sale = HG.sale(qs.get("sale")) || HG.sales[0];
-      const lot = A.lot(sale, qs.get("lot")) || sale.lots[0];
+      const $ = id => document.getElementById(id), A = HG.auction, esc = A.esc, qs = new URLSearchParams(location.search);
+      const sale = HG.sale(qs.get("sale"));
+      const lot = A.lot(sale, qs.get("lot"));
+      if (!sale || !lot) {
+        document.querySelector("main").innerHTML = `<section class="container no-results" style="padding:120px 0"><h2>Lot not found</h2><p class="muted">This lot isn't in a current sale.</p><p style="margin-top:20px"><a class="btn btn-dark" href="auctions.html">See the auctions</a></p></section>`;
+        return;
+      }
       let chosen = null, lastBidCount = -1;
 
-      document.title = `Lot ${lot.n}: ${lot.title} | Hare & Grouse Auctions`;
-      $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="auctions.html">Auctions</a> / <a href="sale.html?id=${sale.id}">${sale.title}</a> / Lot ${lot.n}`;
-      $("lotImg").src = HG.img(lot.img); $("lotImg").alt = `${lot.title} by ${lot.artist}`;
-      $("lotNo").textContent = `Lot ${lot.n} · ${sale.title}`;
-      $("lotArtist").textContent = lot.artist;
-      $("lotTitle").textContent = lot.title;
-      $("lotMedium").textContent = `${lot.medium} · ${lot.dims}`;
-      $("lotEst").innerHTML = `Estimate ${A.money(lot.estLow)} – ${A.money(lot.estHigh)}${A.ref(lot.estLow)}`;
-      $("dArtist").textContent = lot.artist; $("dMedium").textContent = lot.medium; $("dDims").textContent = lot.dims;
-      $("dEst").textContent = `${A.money(lot.estLow)} – ${A.money(lot.estHigh)}`;
-      $("dSale").innerHTML = `<a class="link" href="sale.html?id=${sale.id}">${sale.title}</a> (${sale.code})`;
-      $("dCond").textContent = lot.condition || "Condition report available on request.";
-      $("dProv").textContent = lot.provenance || "Provenance details available on request.";
-      $("allLots").href = `sale.html?id=${sale.id}`;
+      const details = () => {
+        document.title = `Lot ${lot.n}: ${lot.title} | Hare & Grouse Auctions`;
+        $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="auctions.html">Auctions</a> / <a href="sale.html?id=${encodeURIComponent(sale.id)}">${esc(sale.title)}</a> / Lot ${lot.n}`;
+        $("lotImg").src = HG.img(lot.img); $("lotImg").alt = `${lot.title}${lot.artist ? " by " + lot.artist : ""}`;
+        $("lotNo").textContent = `Lot ${lot.n} · ${sale.title}`;
+        $("lotArtist").textContent = lot.artist || "";
+        $("lotTitle").textContent = lot.title;
+        $("lotMedium").textContent = [lot.medium, lot.dims].filter(Boolean).join(" · ");
+        $("lotEst").innerHTML = `Estimate ${A.money(lot.estLow)} – ${A.money(lot.estHigh)}${A.ref(lot.estLow)}`;
+        $("dArtist").textContent = lot.artist || "—"; $("dMedium").textContent = lot.medium || "—"; $("dDims").textContent = lot.dims || "—";
+        $("dEst").textContent = `${A.money(lot.estLow)} – ${A.money(lot.estHigh)}`;
+        $("dSale").innerHTML = `<a class="link" href="sale.html?id=${encodeURIComponent(sale.id)}">${esc(sale.title)}</a> (${esc(sale.code)})`;
+        $("dCond").textContent = lot.condition || "Condition report available on request.";
+        $("dProv").textContent = lot.provenance || "Provenance details available on request.";
+        $("allLots").href = `sale.html?id=${encodeURIComponent(sale.id)}`;
+        const i = sale.lots.indexOf(lot), prev = sale.lots[i - 1], next = sale.lots[i + 1];
+        const link = (l, t) => `<a href="lot.html?sale=${encodeURIComponent(sale.id)}&lot=${l.n}">${t}</a>`;
+        $("lotNav").innerHTML = `<span>${prev ? link(prev, `← Lot ${prev.n}`) : ""}</span><span class="muted">Lot ${lot.n} of ${sale.lots.length}</span><span>${next ? link(next, `Lot ${next.n} →`) : ""}</span>`;
+      };
+      const moreLots = () => { $("moreLots").innerHTML = sale.lots.filter(l => l !== lot).slice(0, 4).map(l => A.lotCard(sale, l)).join(""); };
 
-      const i = sale.lots.indexOf(lot), prev = sale.lots[i - 1], next = sale.lots[i + 1];
-      $("lotNav").innerHTML = `<span>${prev ? `<a href="lot.html?sale=${sale.id}&lot=${prev.n}">← Lot ${prev.n}</a>` : ""}</span><span class="muted">Lot ${lot.n} of ${sale.lots.length}</span><span>${next ? `<a href="lot.html?sale=${sale.id}&lot=${next.n}">Lot ${next.n} →</a>` : ""}</span>`;
       $("mainImg").addEventListener("click", () => $("mainImg").classList.toggle("zoom"));
       $("mainImg").addEventListener("mousemove", e => {
         const r = $("mainImg").getBoundingClientRect();
         $("lotImg").style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
       });
-      ["askCond", "askSpec"].forEach(id => $(id).addEventListener("click", e => { e.preventDefault(); HG.toast("Request sent. A specialist will email you shortly."); }));
 
-      $("moreLots").innerHTML = sale.lots.filter(l => l !== lot).slice(0, 4).map(l => A.lotCard(sale, l)).join("");
+      // Requests to a specialist go to Admin > Support > Contacts, as an enquiry on this work.
+      const askSpecialist = async (what) => {
+        if (!HG.auth.user) { location.href = "account.html?next=" + encodeURIComponent("lot.html" + location.search); return; }
+        const u = HG.auth.user, fd = new FormData();
+        fd.append("type", "offer");
+        fd.append("data", JSON.stringify({ product: lot.product, name: (A.me && A.me.name) || u.name, email: u.email, phone: (A.me && A.me.phone) || u.phone || "",
+          message: `${what}: Lot ${lot.n}, ${lot.title} (sale ${sale.code}).`, page: location.href }));
+        try { const r = await HG.http("/api/v2/hg/forms", { method: "POST", auth: false, body: fd }); HG.toast(`Request sent. A specialist will email you shortly.${r.ref ? " Ref " + r.ref : ""}`); }
+        catch (x) { HG.toast(x.message); }
+      };
+      $("askCond").addEventListener("click", e => { e.preventDefault(); askSpecialist("Condition report request"); });
+      $("askSpec").addEventListener("click", e => { e.preventDefault(); askSpecialist("Enquiry"); });
 
       /* ---------- bid panel ---------- */
       function panel(msg, bad) {
-        const s = A.status(sale, lot), watch = !sale.past && A.watching(sale, lot);
-        const watchBtn = sale.past ? "" : `<button data-watch="${sale.id}:${lot.n}" class="${watch ? "on" : ""}">${watch ? "Watching" : "Watch this lot"}</button>`;
+        const s = A.status(sale, lot), watch = lot.watching;
+        const watchBtn = s === "closed" ? "" : `<button data-watch="${esc(sale.id)}:${lot.n}" class="${watch ? "on" : ""}">${watch ? "Watching" : "Watch this lot"}</button>`;
+        const reg = A.reg();
 
         if (s === "upcoming") {
           $("bidPanel").innerHTML = `
             <div class="bp-top"><div><small>Starting bid</small><div class="bp-current">${A.money(lot.start)}</div><p class="bp-sub">${A.ref(lot.start) || "Bidding has not opened yet"}</p></div>
-            <div class="countdown"><small>Bidding opens in</small><span data-opens>${A.fmt(A.opensAt(sale) - Date.now())}</span></div></div>
-            <div class="bp-status">Bidding opens ${A.date(A.opensAt(sale))}. Register now so you're ready, and watch the lot to track it in My Bids.</div>
-            <div class="bp-form">${A.reg() ? `<button class="btn btn-gold" disabled>Registered · Paddle ${A.reg().paddle}</button>` : `<button class="btn btn-gold" data-register>Register to Bid</button>`}</div>
-            <div class="bp-foot"><span>Closes ${A.date(A.endsAt(sale, lot))}</span>${watchBtn}</div>`;
+            <div class="countdown"><small>Bidding opens in</small><span data-opens>${A.fmt(sale.opensAt - A.now())}</span></div></div>
+            <div class="bp-status">Bidding opens ${A.date(sale.opensAt)}. Register now so you're ready, and watch the lot to track it in My Bids.</div>
+            <div class="bp-form">${reg ? `<button class="btn btn-gold" disabled>Registered · Paddle ${esc(reg.paddle)}</button>` : `<button class="btn btn-gold" data-register>Register to Bid</button>`}</div>
+            <div class="bp-foot"><span>Closes ${A.date(lot.endsAt)}</span>${watchBtn}</div>`;
           return;
         }
 
         if (s === "closed") {
-          const r = A.result(sale, lot), mine = A.yours(sale, lot);
+          const r = A.result(sale, lot), mine = A.yours(sale, lot), pct = Math.round(A.premium(sale) * 100);
           const head = r.sold ? (mine === "won" ? "Congratulations, you won" : "Sold") : "Unsold";
           const body = r.sold
-            ? `Hammer price ${A.money(r.price)}. ${sale.past ? "Price shown includes buyer's premium." : `Total with ${A.PREMIUM * 100}% buyer's premium: ${A.money(A.withPremium(r.price))}.`}`
+            ? `Hammer price ${A.money(r.price)}. Total with ${pct}% buyer's premium: ${A.money(A.withPremium(r.price, sale))}.`
             : "This lot did not reach its reserve. Contact us to make a post-sale offer.";
-          $("bidPanel").innerHTML = `<div class="bp-result"><small style="color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-size:11px">Lot closed ${A.date(A.endsAt(sale, lot))}</small>
-            <h3>${head}</h3><p>${body}</p>
-            ${mine === "won" ? `<button class="btn btn-gold" id="payBtn">Pay Invoice · ${A.money(A.withPremium(r.price))}</button>` :
-              !r.sold ? `<button class="btn btn-outline" style="border-color:var(--gold);color:var(--gold)" id="offerBtn">Make a Post-Sale Offer</button>` : ""}</div>`;
-          $("payBtn")?.addEventListener("click", () => HG.toast("Invoice checkout connects to Paystack or Stripe."));
-          $("offerBtn")?.addEventListener("click", () => HG.toast("Offer request sent to our specialists."));
+          const order = lot.order;
+          const payBtn = mine === "won"
+            ? (order && order.code
+              ? `<a class="btn btn-gold" href="order.html?code=${encodeURIComponent(order.code)}">${order.paid ? "Paid · View Order" : "Pay Invoice · " + A.money(order.total)}</a>`
+              : `<p class="small">Your invoice is being prepared. We'll email it to you shortly.</p>`)
+            : !r.sold ? `<button class="btn btn-outline" style="border-color:var(--gold);color:var(--gold)" id="offerBtn">Make a Post-Sale Offer</button>` : "";
+          $("bidPanel").innerHTML = `<div class="bp-result"><small style="color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-size:11px">Lot closed ${A.date(lot.endsAt)}</small>
+            <h3>${head}</h3><p>${body}</p>${payBtn}</div>`;
+          $("offerBtn")?.addEventListener("click", () => askSpecialist("Post-sale offer"));
           return;
         }
 
-        const st = A.state(sale, lot), cur = A.current(st), min = A.nextMin(sale, lot), y = A.yours(sale, lot);
-        const leading = y === "leading";
-        const quick = leading ? [st.yourMax + A.inc(st.yourMax)] : [min];
+        const cur = A.current(lot), min = lot.nextMin, y = A.yours(sale, lot);
+        const leading = y === "leading", yourMax = lot.yourMax || 0;
+        const floor = leading ? yourMax + 1 : min;
+        const quick = leading ? [yourMax + A.inc(yourMax)] : [min];
         while (quick.length < 3) { const l = quick[quick.length - 1]; quick.push(l + A.inc(l)); }
-        if (!chosen || chosen < (leading ? st.yourMax + 1 : min)) chosen = quick[0];
+        if (!chosen || chosen < floor) chosen = quick[0];
 
         const status = msg ? msg
-          : leading ? `You're the highest bidder. Your maximum is ${A.money(st.yourMax)}.${A.reserveMet(sale, lot) ? "" : " The reserve has not been met yet."}`
+          : leading ? `You're the highest bidder. Your maximum is ${A.money(yourMax)}.${lot.reserveMet ? "" : " The reserve has not been met yet."}`
           : y === "outbid" ? "You've been outbid. Bid again to get back in the lead." : "";
         const isBad = bad || (!msg && y === "outbid");
 
         $("bidPanel").innerHTML = `
           <div class="bp-top">
             <div><small>${cur ? "Current bid" : "Starting bid"}</small><div class="bp-current">${A.money(cur || lot.start)}</div>
-              <p class="bp-sub">${st.bids.length} bid${st.bids.length === 1 ? "" : "s"} · ${lot.reserve ? (A.reserveMet(sale, lot) ? "Reserve met" : "Reserve not met") : "No reserve"}${A.ref(cur || lot.start)}</p></div>
-            <div class="countdown" id="cd"><small>Closes in</small><span data-countdown="${sale.id}:${lot.n}">${A.fmt(A.endsAt(sale, lot) - Date.now())}</span></div>
+              <p class="bp-sub">${lot.bids} bid${lot.bids === 1 ? "" : "s"} · ${lot.hasReserve ? (lot.reserveMet ? "Reserve met" : "Reserve not met") : "No reserve"}${A.ref(cur || lot.start)}</p></div>
+            <div class="countdown" id="cd"><small>Closes in</small><span data-countdown="${esc(sale.id)}:${lot.n}">${A.fmt(lot.endsAt - A.now())}</span></div>
           </div>
           <div class="bp-status ${isBad ? "bad" : ""}">${status}</div>
           <div class="bp-form">
             <small style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)">${leading ? "Raise your maximum" : "Choose your bid"}</small>
             <div class="quick">${quick.map(v => `<button data-q="${v}" class="${v === chosen ? "on" : ""}">${A.money(v)}</button>`).join("")}</div>
             <div class="maxrow">
-              <label><span>${HG.sym()}</span><input id="maxIn" type="number" inputmode="numeric" min="${Math.ceil(HG.convert(leading ? st.yourMax + 1 : min))}" step="1" value="${Math.round(HG.convert(chosen))}" aria-label="Maximum bid in ${HG.currency}"></label>
+              <label><span>${HG.sym()}</span><input id="maxIn" type="number" inputmode="numeric" min="${Math.ceil(HG.convert(floor / HG.rate("NGN")))}" step="1" value="${Math.round(HG.convert(chosen / HG.rate("NGN")))}" aria-label="Maximum bid"></label>
               <button class="btn btn-gold" id="placeBid">${leading ? "Raise Max" : "Place Bid"}</button>
             </div>
-            <p class="bp-note">Enter any amount from ${A.money(leading ? st.yourMax + 1 : min)}${A.ref(leading ? st.yourMax + 1 : min)}. We'll bid for you up to this maximum, one increment at a time.${HG.currency === "USD" ? "" : ` Bids are placed in US dollars at today's rate, $1 = ${HG.sym()}${HG.rate().toLocaleString("en-US", { maximumFractionDigits: 2 })}.`}</p>
+            <p class="bp-note">Enter any amount from ${A.money(floor)}${A.ref(floor)}. We'll bid for you up to this maximum, one step at a time.${HG.currency === "NGN" ? "" : " Bids are placed in naira."}</p>
           </div>
-          <div class="bp-foot"><span>Closes ${A.date(A.endsAt(sale, lot))} · 2-minute soft close</span>${watchBtn}</div>`;
+          <div class="bp-foot"><span>Closes ${A.date(lot.endsAt)} · ${A.SOFT_CLOSE_MIN}-minute soft close</span>${watchBtn}</div>`;
 
-        document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => { chosen = +b.dataset.q; $("maxIn").value = Math.round(HG.convert(chosen)); document.querySelectorAll("[data-q]").forEach(x => x.classList.toggle("on", x === b)); }));
-        $("maxIn").addEventListener("input", e => { chosen = Math.round(A.toUSD(+e.target.value)); document.querySelectorAll("[data-q]").forEach(x => x.classList.toggle("on", +x.dataset.q === chosen)); });
+        document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => {
+          chosen = +b.dataset.q; $("maxIn").value = Math.round(HG.convert(chosen / HG.rate("NGN")));
+          document.querySelectorAll("[data-q]").forEach(x => x.classList.toggle("on", x === b));
+        }));
+        $("maxIn").addEventListener("input", e => { chosen = Math.round(A.toSale(+e.target.value)); document.querySelectorAll("[data-q]").forEach(x => x.classList.toggle("on", +x.dataset.q === chosen)); });
         $("placeBid").addEventListener("click", () => {
-          const floor = leading ? st.yourMax + 1 : min;
-          // the typed amount is in the display currency: convert to USD, allowing for rounding
-          let v = Math.round(A.toUSD(+$("maxIn").value));
-          if (v < floor && v >= floor - Math.max(1, Math.ceil(A.toUSD(1)))) v = floor;
+          // the typed amount is in the display currency: convert to naira, allowing for rounding
+          let v = Math.round(A.toSale(+$("maxIn").value));
+          if (v < floor && v >= floor - Math.max(1, Math.ceil(A.toSale(1)))) v = floor;
           if (!v || v < floor) { panel(`Please enter at least ${A.money(floor)}.`, true); return; }
-          if (v > lot.estHigh * 5) { panel(`That's more than five times the high estimate. Please check the amount, or call us to bid above ${A.money(lot.estHigh * 5)}.`, true); return; }
+          if (lot.estHigh && v > lot.estHigh * 5) { panel(`That's more than five times the high estimate. Please check the amount, or call us to bid above ${A.money(lot.estHigh * 5)}.`, true); return; }
           A.confirmBid(sale, lot, v, res => {
             chosen = null;
-            panel(res.message + (res.extended ? " The lot has been extended by 2 minutes." : ""), !res.ok || res.outcome === "outbid");
-            history();
+            panel(res.message + (res.extended ? " The lot has been extended." : ""), !res.ok || res.outcome === "outbid");
+            history(); moreLots();
             HG.toast(res.ok ? (res.outcome === "outbid" ? "Outbid" : "Bid placed") : res.message);
           });
         });
       }
 
       function history() {
-        if (sale.past) { $("historyWrap").innerHTML = `<p class="muted small">${lot.bids || 0} bids were placed on this lot.</p>`; return; }
-        const st = A.state(sale, lot);
-        $("histCount").textContent = `(${st.bids.length})`;
-        const fresh = lastBidCount >= 0 && st.bids.length > lastBidCount ? st.bids.length - lastBidCount : 0;
-        lastBidCount = st.bids.length;
-        $("history").innerHTML = st.bids.length ? [...st.bids].reverse().map((b, k) => `
-          <li class="${b.you ? "you" : ""} ${k < fresh ? "new" : ""}"><span>${b.you ? "You · Paddle " + b.p : "Paddle " + b.p}${b.auto ? ' <span class="muted small">(auto-bid)</span>' : ""}</span><strong>${A.money(b.a)}</strong><span class="t">${new Date(b.t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")
+        const list = lot.history || [];
+        $("histCount").textContent = `(${lot.bids})`;
+        if (!lot.history && lot.bids) { $("history").innerHTML = `<li><span class="muted">${lot.bids} bids were placed on this lot.</span></li>`; return; }
+        const fresh = lastBidCount >= 0 && list.length > lastBidCount ? list.length - lastBidCount : 0;
+        lastBidCount = list.length;
+        $("history").innerHTML = list.length ? [...list].reverse().map((b, k) => `
+          <li class="${b.you ? "you" : ""} ${k < fresh ? "new" : ""}"><span>${b.you ? "You · Paddle " + esc(b.p) : "Paddle " + esc(b.p)}${b.auto ? ' <span class="muted small">(auto-bid)</span>' : ""}</span><strong>${A.money(b.a)}</strong><time>${new Date(b.t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time></li>`).join("")
           : `<li><span class="muted">No bids yet. Be the first.</span></li>`;
       }
 
-      panel(); history();
+      const redraw = () => {
+        const typing = document.activeElement && document.activeElement.id === "maxIn"; // keep an amount being typed
+        if (!typing) panel();
+        history(); moreLots();
+      };
+
+      details(); moreLots(); panel(); history();
+      A.loadLot(sale, lot).then(redraw).catch(() => {});
       document.addEventListener("click", e => { if (e.target.closest("[data-register]")) A.requireReg(() => panel()); });
       document.addEventListener("hg:registered", () => panel());
-      document.addEventListener("click", e => { if (e.target.closest("#bidPanel [data-watch]")) setTimeout(() => panel(), 0); });
-      setInterval(() => { const el = document.querySelector("[data-opens]"); if (el) { const ms = A.opensAt(sale) - Date.now(); el.textContent = A.fmt(ms); if (ms <= 0) panel(); } }, 1000);
-      A.run(e => {
-        if (e.lot === lot) {
-          // keep the user's typed amount if they're mid-entry
-          const typing = document.activeElement && document.activeElement.id === "maxIn";
-          if (!typing) panel(); history();
-        }
-        if (e.sale === sale) $("moreLots").innerHTML = sale.lots.filter(l => l !== lot).slice(0, 4).map(l => A.lotCard(sale, l)).join("");
-      });
+      document.addEventListener("hg:watch", e => { if (e.detail.lot === lot) panel(); });
+      setInterval(() => { const el = document.querySelector("[data-opens]"); if (el) { const ms = sale.opensAt - A.now(); el.textContent = A.fmt(ms); if (ms <= 0) panel(); } }, 1000);
+      A.run(e => { if (e.sale === sale) redraw(); }, { lot: [sale, lot] });
     });
   </script>
 </body>

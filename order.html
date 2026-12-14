@@ -76,6 +76,7 @@
           : paid ? "We'll be in touch to arrange delivery. A confirmation has been emailed to you."
           : next.action === "bank_transfer" ? `Transfer ${HG.ngn(next.amount_ngn)} to the account below. We hold your order for ${next.hold_hours} hours.`
           : next.action === "awaiting_confirmation" ? "We'll email you as soon as the payment is confirmed, usually within one working day."
+          : o.auction ? `Your auction invoice. Please pay by ${new Date(o.auction.pay_by).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.`
           : "Complete your payment to secure your order. Unpaid orders are released after an hour.";
 
         const nightLabel = (d) => new Date(d + "T12:00:00+01:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
