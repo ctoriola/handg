@@ -72,11 +72,13 @@
           : next.action === "awaiting_confirmation" ? "Thank you. We're confirming your transfer."
           : "Your order is waiting for payment";
         const sub = cancelled ? "Unpaid orders are released after a while so others can buy the work. Contact us if you'd still like it."
+          : paid && o.items.every((i) => /^ticket-/.test(i.id || "")) ? "Your tickets are below and in your email. We look forward to seeing you."
           : paid ? "We'll be in touch to arrange delivery. A confirmation has been emailed to you."
           : next.action === "bank_transfer" ? `Transfer ${HG.ngn(next.amount_ngn)} to the account below. We hold your order for ${next.hold_hours} hours.`
           : next.action === "awaiting_confirmation" ? "We'll email you as soon as the payment is confirmed, usually within one working day."
-          : "Complete your payment to secure the work. Unpaid orders are released after an hour.";
+          : "Complete your payment to secure your order. Unpaid orders are released after an hour.";
 
+        const nightLabel = (d) => new Date(d + "T12:00:00+01:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
         root.innerHTML = `
           <div class="order-head"><span class="eyebrow">Order ${esc(o.code)}</span><h1 class="page-title">${headline}</h1><p class="muted">${sub}</p>${notice}</div>
           <div class="co-grid">
@@ -102,6 +104,18 @@
               ${!paid && !cancelled && (next.action === "redirect" || next.action === "fetch_redirect") ? `
                 <div class="hg-form"><h3 class="serif-h">Complete your payment</h3>
                   <p class="muted small">Total ${HG.ngn(o.total)}.</p><div class="actions-row" id="payBtns"></div><p class="form-error" id="payErr"></p></div>` : ""}
+              ${o.passes && o.passes.length ? `
+                <div class="hg-form" style="margin-bottom:24px">
+                  <h3 class="serif-h">Your tickets</h3>
+                  ${o.passes.some((p) => p.qr)
+                    ? `<p class="muted small">One code per person, per night: show it at the door on your phone or printed. We've emailed them to you too. <a class="link" href="${esc(o.tickets_url)}" target="_blank" rel="noopener">Open your tickets to print</a></p>`
+                    : `<p class="muted small">Your tickets appear here, and are emailed to you, as soon as your payment is confirmed.</p>`}
+                  <div class="tix-grid">${o.passes.map((p) => `
+                    <div class="tix ${p.status === "cancelled" ? "void" : ""}">${p.qr || ""}
+                      <div><strong>${esc(p.ticket)}</strong><br>${esc(nightLabel(p.night))}<br>${esc(p.guest)}${p.note ? ` <span class="muted">(${esc(p.note)})</span>` : ""}<br>
+                        ${p.qr ? `<code>${esc(p.code)}</code>` : ""}${p.status === "cancelled" ? `<br><span class="muted small">Cancelled</span>` : p.checked_in ? `<br><span class="muted small">Checked in</span>` : ""}</div>
+                    </div>`).join("")}</div>
+                </div>` : ""}
               ${paid || cancelled || next.action === "awaiting_confirmation" ? `<p><a class="btn btn-outline" href="shop.html">Continue Browsing</a></p>` : ""}
             </div>
             <aside class="co-summary">

@@ -872,3 +872,19 @@ section { padding: 72px 0; }
   .page-title { font-size: 34px; }
 }
 .co-grid .actions-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Event tickets on the order page, and the events list (events module) */
+.tix-grid { display: grid; gap: 14px; }
+.tix { display: flex; gap: 16px; align-items: center; border: 1px solid var(--line); background: #fff; padding: 12px; font-size: 14.5px; line-height: 1.6; }
+.tix svg { width: 130px; height: 130px; flex: none; }
+.tix svg, .tix svg * { stroke: none; }
+.tix code { font-size: 15px; letter-spacing: 1.5px; }
+.tix.void { opacity: .5; }
+.ev-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 28px; }
+.ev-card { background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; }
+.ev-card img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; background: var(--green); }
+.ev-card .ev-body { padding: 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.ev-card h3 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin: 0; }
+.ev-card .actions-row { margin-top: auto; padding-top: 10px; }
+.ev-about { max-width: 760px; font-size: 16.5px; line-height: 1.75; white-space: pre-line; }
+.ev-card .ev-ph { display: block; aspect-ratio: 4 / 5; background: var(--green) url("../img/monogram-white.png") center / 38% no-repeat; }

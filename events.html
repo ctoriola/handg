@@ -19,7 +19,7 @@
   <div id="hg-header"></div>
 
   <main>
-    <section class="event-hero" style="padding:0">
+    <section class="event-hero" id="evHero" style="padding:0">
       <img class="band-mono" src="assets/img/monogram-white.png" alt="">
       <div class="wrap">
         <figure class="poster" style="margin:0"><img id="poster" src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960"></figure>
@@ -39,11 +39,26 @@
       </div>
     </section>
 
+    <section class="cream" id="evListSec" hidden>
+      <div class="wrap">
+        <div class="sec-head"><div><span class="eyebrow">Events &amp; Tickets</span><h2>Upcoming at the gallery</h2>
+          <p>Choose an event for details and tickets.</p></div></div>
+        <div class="ev-list" id="evList"></div>
+      </div>
+    </section>
+
+    <section id="evAbout" hidden>
+      <div class="wrap">
+        <div class="sec-head"><div><span class="eyebrow">About</span><h2>The event</h2></div></div>
+        <div class="ev-about" id="evDesc"></div>
+      </div>
+    </section>
+
     <section class="cream" id="tickets">
       <div class="wrap">
         <div class="sec-head">
           <div><span class="eyebrow">Tickets</span><h2>Choose your pass</h2>
-            <p>Day passes are for one night of your choice. 4-day passes cover all four nights.</p></div>
+            <p id="ticketIntro">Day passes are for one night of your choice. 4-day passes cover all four nights.</p></div>
         </div>
         <div class="tickets-wrap">
           <div class="ticket-list" id="ticketList"></div>
@@ -55,7 +70,7 @@
       </div>
     </section>
 
-    <section>
+    <section id="evKnow">
       <div class="wrap">
         <div class="sec-head"><div><span class="eyebrow">Good to Know</span><h2>Before you come</h2></div></div>
         <div class="good-to-know" id="goodToKnow"></div>
@@ -87,34 +102,79 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/api.js"></script>
   <script>
+    // Events come from Admin > Events (GET /api/v2/hg/events). Without the backend, the sample in
+    // events-data.js is shown. events.html lists upcoming events; events.html?e=<id> shows one.
     document.addEventListener("hg:ready", async () => {
       const $ = (id) => document.getElementById(id);
-      const ev = HG.event("night-in-1960");
-      // Live prices and availability from the gallery's system (tickets are products in the admin).
-      const live = HG.backend.url ? await HG.http("/api/v2/hg/events", { auth: false }).then((r) => r.tickets).catch(() => null) : null;
-      const methods = HG.backend.url ? await HG.http("/api/v2/hg/checkout/options", { auth: false }).then((r) => r.methods || []).catch(() => []) : [];
-      ev.tickets.forEach((t) => {
-        const k = ("TIX-" + ev.id + "-" + t.id).toUpperCase();
-        if (live && live[k]) { if (live[k].price_ngn) t.price = live[k].price_ngn; t.closed = !live[k].on_sale; }
-        else if (live) t.closed = true;
-      });
-      const first = HG.eventStart(ev.days[0], ev.startTime);
-      const lastNightEnd = new Date(HG.eventStart(ev.days[ev.days.length - 1], "23:59").getTime());
-      const range = `${HG.dayLabel(ev.days[0], { weekday: "short", day: "numeric" })} – ${HG.dayLabel(ev.days[ev.days.length - 1], { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
-      const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${ev.venue}, ${ev.address}`);
-      const from = Math.min(...ev.tickets.map((t) => t.price));
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const want = new URLSearchParams(location.search).get("e");
+      const time = (t = "17:00") => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`; };
+      const poster = (e) => (e.poster && /^(https?:)?\/\//.test(e.poster) ? e.poster : `assets/photos/${e.poster || "event-" + e.id + ".jpg"}`);
+      const range = (e) => e.days.length === 1 ? HG.dayLabel(e.days[0], { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        : `${HG.dayLabel(e.days[0], { weekday: "short", day: "numeric" })} – ${HG.dayLabel(e.days[e.days.length - 1], { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
 
-      $("evSummary").textContent = ev.summary;
+      let events = null;
+      if (HG.backend.url) {
+        events = await HG.http("/api/v2/hg/events", { auth: false }).then((r) => r.events).catch(() => null);
+        if (events && want && !events.some((e) => e.id === want)) {
+          const one = await HG.http("/api/v2/hg/events/" + encodeURIComponent(want), { auth: false }).then((r) => r.event).catch(() => null);
+          if (one) events.push(one);
+        }
+      }
+      const live = Array.isArray(events);
+      if (!live) events = (HG.events || []).map((e) => ({ ...e, status: "published", tickets: e.tickets.map((t) => ({ ...t, on_sale: true, max_per_order: 10 })) }));
+      const methods = live ? await HG.http("/api/v2/hg/checkout/options", { auth: false }).then((r) => r.methods || []).catch(() => []) : [];
+
+      const upcoming = events.filter((e) => e.status === "published");
+      if (!events.length) {
+        $("evTitle").textContent = "No events right now";
+        $("evPresenter").textContent = "";
+        $("evSummary").textContent = "Follow us on Instagram to hear about the next one first.";
+        ["tickets", "evKnow"].forEach((id) => ($(id).hidden = true));
+        document.querySelector("#evHero .poster").hidden = true;
+        document.querySelector("#evHero .actions-row").hidden = true;
+        return;
+      }
+      if (!want && upcoming.length > 1) {
+        ["evHero", "tickets", "evKnow"].forEach((id) => ($(id).hidden = true));
+        $("evListSec").hidden = false;
+        $("evList").innerHTML = events.map((e) => {
+          const prices = e.tickets.map((t) => t.price).filter(Boolean);
+          return `<article class="ev-card"><a href="events.html?e=${encodeURIComponent(e.id)}"><img src="${esc(poster(e))}" alt="${esc(e.title)}" loading="lazy" onerror="this.outerHTML='<span class=&quot;ev-ph&quot;></span>'"></a>
+            <div class="ev-body"><span class="eyebrow">${esc(e.presenter || "")}</span><h3>${esc(e.title)}</h3>
+              <p class="muted">${esc(range(e))} · from ${time(e.startTime)}<br>${esc(e.venue || "")}</p>
+              ${e.status !== "published" ? `<p class="muted"><strong>${e.status === "cancelled" ? "Cancelled" : "Ended"}</strong></p>` : prices.length ? `<p>Tickets from <strong>${HG.naira(Math.min(...prices))}</strong></p>` : ""}
+              <div class="actions-row"><a class="btn btn-dark" href="events.html?e=${encodeURIComponent(e.id)}">${e.status === "published" ? "Details &amp; Tickets" : "Details"}</a></div></div></article>`;
+        }).join("");
+        return;
+      }
+      const ev = events.find((e) => e.id === want) || upcoming[0] || events[0];
+      const n = ev.days.length;
+      const allLabel = n === 1 ? "The night" : `All ${n} nights`;
+
+      document.title = `${ev.title} | Hare & Grouse`;
+      $("evTitle").textContent = ev.title;
+      $("evPresenter").textContent = ev.presenter || "";
+      $("poster").src = poster(ev);
+      $("poster").alt = `Poster: ${ev.presenter ? ev.presenter + " " : ""}${ev.title}`;
+      document.querySelector("#evHero .eyebrow").textContent = ev.status === "published" ? "Upcoming Event" : ev.status === "cancelled" ? "Cancelled" : "Past Event";
+      if (ev.description) { $("evDesc").textContent = ev.description; $("evAbout").hidden = false; }
+
+      const first = HG.eventStart(ev.days[0], ev.startTime);
+      const lastNightEnd = HG.eventStart(ev.days[n - 1], "23:59");
+      const mapUrl = ev.map_url || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${ev.venue}, ${ev.address}`);
+      const prices = ev.tickets.map((t) => t.price).filter(Boolean);
+      $("evSummary").textContent = ev.summary || "";
       $("evFacts").innerHTML = `
-        <div><small>Dates</small><strong>${range}</strong></div>
-        <div><small>Time</small><strong>From 5:00 pm each night</strong></div>
-        <div><small>Tickets from</small><strong>${HG.naira(from)}</strong></div>
-        <div style="grid-column:1/-1"><small>Venue</small><strong>${ev.venue}, ${ev.address}</strong></div>`;
+        <div><small>Dates</small><strong>${esc(range(ev))}</strong></div>
+        <div><small>Time</small><strong>From ${time(ev.startTime)}${n > 1 ? " each night" : ""}</strong></div>
+        ${prices.length ? `<div><small>Tickets from</small><strong>${HG.naira(Math.min(...prices))}</strong></div>` : ""}
+        <div style="grid-column:1/-1"><small>Venue</small><strong>${esc([ev.venue, ev.address].filter(Boolean).join(", "))}</strong></div>`;
       $("mapLink").href = mapUrl;
 
-      // countdown to the first night, then "on now", then "ended"
       const clock = () => {
         const now = Date.now();
+        if (ev.status === "cancelled") { $("evClock").innerHTML = `<span class="event-status">This event has been cancelled. We'll contact ticket holders.</span>`; return; }
         if (now < first) {
           let s = Math.floor((first - now) / 1000);
           const d = Math.floor(s / 86400); s -= d * 86400;
@@ -122,57 +182,71 @@
           const m = Math.floor(s / 60); s -= m * 60;
           $("evClock").innerHTML = `<div class="countdown" aria-label="Time until the first night">
             ${[[d, "Days"], [h, "Hours"], [m, "Mins"], [s, "Secs"]].map(([v, l]) => `<div><b>${String(v).padStart(2, "0")}</b><span>${l}</span></div>`).join("")}</div>`;
-        } else if (now <= lastNightEnd) {
-          $("evClock").innerHTML = `<span class="event-status"><span class="live-dot"></span> Happening now · doors from 5 pm</span>`;
+        } else if (now <= lastNightEnd && ev.status === "published") {
+          $("evClock").innerHTML = `<span class="event-status"><span class="live-dot"></span> Happening now · doors from ${time(ev.startTime)}</span>`;
         } else {
           $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming.</span>`;
         }
       };
       clock(); setInterval(clock, 1000);
 
-      // add to calendar (.ics): one entry per night, starting 5 pm Abuja time
       $("calBtn").addEventListener("click", () => {
         const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
         const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Hare & Grouse//Events//EN", "CALSCALE:GREGORIAN",
           ...ev.days.flatMap((day, i) => ["BEGIN:VEVENT", `UID:${ev.id}-${i}@hareandgrouse.com`, `DTSTAMP:${stamp(new Date())}`,
-            `DTSTART:${stamp(HG.eventStart(day, ev.startTime))}`, `SUMMARY:${ev.title} (Night ${i + 1}) · Hare & Grouse`,
-            `LOCATION:${(ev.venue + ", " + ev.address).replace(/,/g, "\\,")}`, `DESCRIPTION:Doors from 5 pm. Tickets: https://www.hareandgrouse.com/events.html`, "END:VEVENT"]),
+            `DTSTART:${stamp(HG.eventStart(day, ev.startTime))}`, `SUMMARY:${ev.title}${n > 1 ? ` (Night ${i + 1})` : ""} · Hare & Grouse`,
+            `LOCATION:${[ev.venue, ev.address].filter(Boolean).join(", ").replace(/,/g, "\\,")}`, `DESCRIPTION:Doors from ${time(ev.startTime)}. Tickets: https://www.hareandgrouse.com/events.html?e=${ev.id}`, "END:VEVENT"]),
           "END:VCALENDAR"].join("\r\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-        a.download = "A-Night-in-1960-Hare-and-Grouse.ics"; a.click();
+        a.download = ev.title.replace(/[^A-Za-z0-9]+/g, "-") + "-Hare-and-Grouse.ics"; a.click();
       });
 
       // ---------- tickets ----------
+      const hasDay = ev.tickets.some((t) => t.days === 1), hasAll = n > 1 && ev.tickets.some((t) => t.days > 1);
+      $("ticketIntro").textContent = hasDay && hasAll ? `Day passes are for one night of your choice. ${n}-night passes cover every night.`
+        : hasAll ? `Passes cover all ${n} nights.` : n > 1 ? "Each pass is for one night of your choice." : "Tickets are per person.";
       const open = (day) => Date.now() <= HG.eventStart(day, "23:59").getTime();
-      const openDays = ev.days.filter(open);
-      const dayPrice = { Regular: ev.tickets.find((t) => t.id === "regular-day").price, VIP: ev.tickets.find((t) => t.id === "vip-day").price };
+      const nightLeft = (t, d) => (t.nights_left && t.nights_left[d] !== undefined ? t.nights_left[d] : Infinity);
+      const dayPrice = {};
+      ev.tickets.filter((t) => t.days === 1).forEach((t) => { if (!(t.tier in dayPrice)) dayPrice[t.tier] = t.price; });
       const qty = {};
-      $("ticketList").innerHTML = ev.tickets.map((t) => {
-        const saving = t.days > 1 ? dayPrice[t.tier] * t.days - t.price : 0;
-        const soldOut = t.closed || (t.days > 1 ? Date.now() > first.getTime() : !openDays.length);
+      const maxFor = (t) => Math.max(1, Math.min(t.max_per_order || 10, t.left ?? Infinity));
+      if (!ev.tickets.length) $("ticketList").innerHTML = `<p class="muted">Tickets aren't on sale yet.</p>`;
+      else $("ticketList").innerHTML = ev.tickets.map((t) => {
+        const saving = t.days > 1 && dayPrice[t.tier] ? dayPrice[t.tier] * t.days - t.price : 0;
+        const nights = t.days === 1 ? ev.days.filter((d) => open(d) && nightLeft(t, d) > 0) : [];
+        const soldOut = !t.on_sale || ev.status !== "published" || (t.days > 1 ? Date.now() > first.getTime() : !nights.length);
+        const why = ev.status === "cancelled" ? "Event cancelled" : t.left === 0 ? "Sold out" : soldOut ? "Not available" : "";
         qty[t.id] = 1;
-        return `<article class="ticket ${t.tier === "VIP" ? "vip" : ""}" data-t="${t.id}">
-          <div><span class="tag">${t.tier} · ${t.days > 1 ? "All 4 nights" : "1 night"}</span><h3>${t.name}</h3><p class="desc">${t.desc}</p>
-            <ul>${t.perks.map((p) => `<li>${p}</li>`).join("")}</ul></div>
+        return `<article class="ticket ${/vip/i.test(t.tier || "") ? "vip" : ""}" data-t="${esc(t.id)}">
+          <div><span class="tag">${esc(t.tier || "Ticket")} · ${t.days > 1 ? allLabel : "1 night"}</span><h3>${esc(t.name)}</h3>${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}
+            ${(t.perks || []).length ? `<ul>${t.perks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+            ${t.closed_reason && !/sold out/i.test(t.closed_reason) && soldOut ? `<p class="muted small">${esc(t.closed_reason)}</p>` : ""}</div>
           <div class="price"><strong>${HG.naira(t.price)}</strong><small>per person${HG.nairaAlt(t.price) ? " · " + HG.nairaAlt(t.price) : ""}</small>
-            ${saving > 0 ? `<span class="save">Save ${HG.naira(saving)} compared with four day passes</span>` : ""}</div>
+            ${saving > 0 ? `<span class="save">Save ${HG.naira(saving)} compared with ${t.days} day passes</span>` : ""}
+            ${!soldOut && t.left !== undefined && t.left <= 20 ? `<span class="save">Only ${t.left} left</span>` : ""}</div>
           <div class="buy">
-            ${t.days === 1 ? `<label class="sr" for="day-${t.id}">Night</label><select id="day-${t.id}" ${soldOut ? "disabled" : ""}>${ev.days.map((d) => `<option value="${d}" ${open(d) ? "" : "disabled"}>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}${open(d) ? "" : " (passed)"}</option>`).join("")}</select>` : ""}
-            <div class="qty" role="group" aria-label="Quantity"><button type="button" data-q="-1" aria-label="Fewer">−</button><output>1</output><button type="button" data-q="1" aria-label="More">+</button></div>
-            <button class="btn btn-dark" type="button" data-add ${soldOut ? "disabled" : ""}>${soldOut ? "No longer available" : "Add to Order"}</button>
+            ${t.days === 1 ? `<label class="sr" for="day-${esc(t.id)}">Night</label><select id="day-${esc(t.id)}" ${soldOut ? "disabled" : ""}>${ev.days.map((d) => {
+              const ok = open(d) && nightLeft(t, d) > 0;
+              return `<option value="${d}" ${ok ? "" : "disabled"}>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}${!open(d) ? " (passed)" : nightLeft(t, d) <= 0 ? " (sold out)" : ""}</option>`;
+            }).join("")}</select>` : ""}
+            <div class="qty" role="group" aria-label="Quantity"><button type="button" data-q="-1" aria-label="Fewer" disabled>−</button><output>1</output><button type="button" data-q="1" aria-label="More" ${maxFor(t) <= 1 ? "disabled" : ""}>+</button></div>
+            <button class="btn btn-dark" type="button" data-add ${soldOut ? "disabled" : ""}>${soldOut ? why : "Add to Order"}</button>
           </div></article>`;
       }).join("");
-      ev.tickets.filter((t) => t.days === 1).forEach((t) => { const s = $("day-" + t.id); if (s && openDays[0]) s.value = openDays[0]; });
+      ev.tickets.filter((t) => t.days === 1).forEach((t) => {
+        const sel = $("day-" + t.id); const firstOk = ev.days.find((d) => open(d) && nightLeft(t, d) > 0);
+        if (sel && firstOk) sel.value = firstOk;
+      });
 
       let lines = [];
-      const MAX = 10;
       const total = () => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
       const drawOrder = () => {
         const tot = total();
         $("orderBody").innerHTML = (lines.length ? `<div class="order-lines">${lines.map((l, i) => `
-            <div class="order-line"><span>${l.qty} × ${l.name}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
-              <small>${l.day ? HG.dayLabel(l.day, { weekday: "long", day: "numeric", month: "long" }) : "19 – 22 December, all four nights"}</small>
+            <div class="order-line"><span>${l.qty} × ${esc(l.name)}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
+              <small>${l.day ? HG.dayLabel(l.day, { weekday: "long", day: "numeric", month: "long" }) : `${esc(range(ev))}, ${allLabel.toLowerCase()}`}</small>
               <button type="button" data-remove-line="${i}">Remove</button></div>`).join("")}</div>`
             : `<p class="order-empty">Choose a pass and press Add to Order.</p>`) + `
           <div class="order-total"><span>Total</span><div><strong>${HG.naira(tot)}</strong>${tot && HG.nairaAlt(tot) ? `<small>${HG.nairaAlt(tot)}</small>` : ""}</div></div>
@@ -180,7 +254,7 @@
             <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name"></label>
             <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email"><span class="hint">Your tickets are sent here.</span></label>
             <label class="field"><span>Phone / WhatsApp <em>*</em></span><input name="phone" type="tel" required autocomplete="tel" placeholder="+234"></label>
-            ${methods.length ? `<label class="field"><span>Pay with <em>*</em></span><select name="payment" required>${methods.map((m) => `<option value="${m.id}">${m.name}</option>`).join("")}</select></label>` : ""}
+            ${methods.length ? `<label class="field"><span>Pay with <em>*</em></span><select name="payment" required>${methods.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label>` : ""}
             <label class="check field"><input type="checkbox" name="consent" required><span>I agree to the event terms and to Hare &amp; Grouse contacting me about this order.</span></label>
             <button class="btn btn-gold" ${lines.length ? "" : "disabled"}>Continue to Payment</button>
             <p class="form-error" id="orderErr"></p>
@@ -196,15 +270,15 @@
         const t = ev.tickets.find((x) => x.id === card.dataset.t);
         const q = e.target.closest("[data-q]");
         if (q) {
-          qty[t.id] = Math.min(MAX, Math.max(1, qty[t.id] + +q.dataset.q));
+          qty[t.id] = Math.min(maxFor(t), Math.max(1, qty[t.id] + +q.dataset.q));
           card.querySelector("output").textContent = qty[t.id];
           card.querySelector('[data-q="-1"]').disabled = qty[t.id] <= 1;
-          card.querySelector('[data-q="1"]').disabled = qty[t.id] >= MAX;
+          card.querySelector('[data-q="1"]').disabled = qty[t.id] >= maxFor(t);
         }
         if (e.target.closest("[data-add]")) {
           const day = t.days === 1 ? $("day-" + t.id).value : null;
           const same = lines.find((l) => l.ticket === t.id && l.day === day);
-          if (same) same.qty = Math.min(MAX, same.qty + qty[t.id]);
+          if (same) same.qty = Math.min(maxFor(t), same.qty + qty[t.id]);
           else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price });
           drawOrder();
           HG.toast(`${qty[t.id]} × ${t.name} added`);
@@ -224,7 +298,7 @@
         if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
         const btn = form.querySelector("button.btn"); btn.disabled = true; btn.textContent = "Please wait…";
         const buyer = HG.formData(form);
-        if (HG.backend.url) {
+        if (live) {
           if (!methods.length) { err.textContent = "Ticket sales open shortly. Please check back soon."; btn.disabled = false; btn.textContent = "Continue to Payment"; return; }
           try {
             const res = await HG.http("/api/v2/hg/checkout", { method: "POST", body: {
@@ -237,7 +311,7 @@
             try { if (!(await HG.followPayment(res.next))) location.href = HG.orderPage(res.order.code); }
             catch (x) { location.href = HG.orderPage(res.order.code) + "&payment=failed&message=" + encodeURIComponent(x.message); }
           } catch (x) {
-            err.innerHTML = x.message.replace(/</g, "&lt;") + (/already an account/i.test(x.message) ? ` <a class="link" href="account.html?next=events.html">Sign in</a>` : "");
+            err.innerHTML = esc(x.message) + (/already an account/i.test(x.message) ? ` <a class="link" href="account.html?next=${encodeURIComponent("events.html?e=" + ev.id)}">Sign in</a>` : "");
             btn.disabled = false; btn.textContent = "Continue to Payment";
           }
           return;
@@ -263,11 +337,15 @@
       }
       drawOrder();
 
+      const info = ev.info || [
+        { title: "Dress the part", text: "Come dressed for 1960: agbada, iro and buba, gele, sharp suits and vintage prints." },
+        { title: "Your tickets", text: "Tickets are per person. Show the ticket we email you, on your phone or printed, at the door." }];
       $("goodToKnow").innerHTML = `
-        <div><h4>Where</h4><p>${ev.venue}, ${ev.address}. <a class="link" href="${mapUrl}" target="_blank" rel="noopener">Open in Maps</a></p></div>
-        <div><h4>When</h4><p>${ev.days.map((d) => HG.dayLabel(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")}. Doors open at 5 pm each night.</p></div>
-        <div><h4>Dress the part</h4><p>Come dressed for 1960: agbada, iro and buba, gele, sharp suits and vintage prints.</p></div>
-        <div><h4>Your tickets</h4><p>Tickets are per person. Show the ticket we email you, on your phone or printed, at the door.</p></div>`;
+        <div><h4>Where</h4><p>${esc([ev.venue, ev.address].filter(Boolean).join(", "))}. <a class="link" href="${esc(mapUrl)}" target="_blank" rel="noopener">Open in Maps</a></p></div>
+        <div><h4>When</h4><p>${ev.days.map((d) => HG.dayLabel(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")}. Doors open at ${time(ev.startTime)}${n > 1 ? " each night" : ""}.</p></div>
+        ${info.map((i) => `<div><h4>${esc(i.title)}</h4><p>${esc(i.text)}</p></div>`).join("")}
+        ${ev.terms ? `<div><h4>Terms</h4><p style="white-space:pre-line">${esc(ev.terms)}</p></div>` : ""}`;
+      if (location.hash === "#tickets") $("tickets").scrollIntoView();
     });
   </script>
 </body>
