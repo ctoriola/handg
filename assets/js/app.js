@@ -50,6 +50,12 @@
     return HG.fx;
   };
   HG.fxNote = () => {
+    if (HG.fx.own) {
+      const ngn = HG.rate("NGN").toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return HG.currency === "NGN"
+        ? `Prices in Nigerian naira, the currency you pay in.`
+        : `Prices shown in ${RATES[HG.currency].name} for guidance; you pay in naira. Rates set by Hare & Grouse: $1 = ₦${ngn}.`;
+    }
     const when = new Date(HG.fx.updated).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
     if (HG.currency === "USD") return `Prices in US dollars. Other currencies use live market rates (${HG.fx.source}, updated ${when}).`;
     return `Prices shown in ${RATES[HG.currency].name}, converted from US dollars at $1 = ${RATES[HG.currency].s}${HG.rate().toLocaleString("en-US", { maximumFractionDigits: HG.rate() > 10 ? 2 : 4 })}. ` +
@@ -62,6 +68,7 @@
   HG.toggleFav = (id) => {
     HG.favs.has(id) ? HG.favs.delete(id) : HG.favs.add(id);
     store.set("favs", [...HG.favs]);
+    if (HG.saveFavourite) HG.saveFavourite(id, HG.favs.has(id));
     updateCounts();
     $$(`[data-fav="${id}"]`).forEach((b) => b.classList.toggle("on", HG.favs.has(id)));
     toast(HG.favs.has(id) ? "Saved to Favorites" : "Removed from Favorites");
@@ -170,7 +177,7 @@
         </a>
         <div class="actions">
           <button class="icon-btn only-mobile" id="searchBtn" aria-label="Search">${ico.search}</button>
-          <a class="icon-btn hide-mobile" href="auctions.html#mybids" aria-label="Account">${ico.user}<span class="lbl" id="acctLbl">Log In</span></a>
+          <a class="icon-btn hide-mobile" href="account.html" aria-label="Account">${ico.user}<span class="lbl" id="acctLbl">Log In</span></a>
           <a class="icon-btn" href="shop.html?favs=1" aria-label="Favorites">${ico.heart}<span class="count" id="favCount"></span></a>
           <button class="icon-btn" id="bagBtn" aria-label="Shopping bag">${ico.bag}<span class="count" id="bagCount"></span></button>
         </div>
@@ -303,6 +310,7 @@
     updateCounts();
     renderBag();
     try { const r = JSON.parse(localStorage.getItem("hg_auction_v1") || "{}").reg; if (r) $("#acctLbl").textContent = "Paddle " + r.paddle; } catch (e) {}
+    if (HG.auth && HG.auth.user) $("#acctLbl").textContent = HG.auth.user.name.split(" ")[0] || "Account";
 
     $("#currency").addEventListener("change", (e) => {
       store.set("display_currency", e.target.value);
@@ -340,10 +348,17 @@
       const rm = e.target.closest("[data-remove]");
       if (rm) HG.removeFromBag(rm.dataset.remove);
       if (e.target.closest("[data-close]")) closeAll();
-      if (e.target.closest("#checkoutBtn")) toast("Checkout connects to your payment provider (Stripe / Paystack).");
+      if (e.target.closest("#checkoutBtn")) location.href = "checkout.html";
     });
 
-    $("#newsForm").addEventListener("submit", (e) => { e.preventDefault(); e.target.reset(); toast("Thank you. You're on the list."); });
+    $("#newsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target, email = form.querySelector("input").value.trim();
+      try {
+        if (HG.backend && HG.backend.url) await HG.http("/api/v2/hg/forms", { method: "POST", auth: false, body: (() => { const f = new FormData(); f.append("type", "newsletter"); f.append("data", JSON.stringify({ email })); return f; })() });
+        form.reset(); toast("Thank you. You're on the list.");
+      } catch (x) { toast(x.message); }
+    });
 
     // sticky header shadow
     const h = $(".site-header");
@@ -361,6 +376,11 @@
       HG.favs = new Set([...HG.favs].filter(HG.byId));
       store.set("bag", HG.bag);
       store.set("favs", [...HG.favs]);
+      if (HG.auth && HG.auth.user) await HG.syncFavourites();
+    }
+    if (HG.backend && HG.backend.rates) {
+      // prices are shown at the gallery's own rates (Admin > Currency), the ones used to charge
+      HG.fx = { rates: { ...HG.backend.rates, USD: 1 }, updated: Date.now(), source: "Hare & Grouse", fetched: Date.now(), stale: false, own: true };
     }
     updateCounts();
     renderBag();

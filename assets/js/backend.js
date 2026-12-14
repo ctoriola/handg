@@ -17,7 +17,7 @@
 
   const PRODUCTION_API = ""; // e.g. "https://api.hareandgrouse.com"
   const LOCAL_API = "http://api-handg.test";
-  const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname);
+  const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.hostname.endsWith(".test"); // .test: Laragon
   // On this computer, localStorage "hg_api_url" can point the site at another backend for testing.
   let localOverride = null;
   try { localOverride = isLocal ? localStorage.getItem("hg_api_url") : null; } catch (e) {}
@@ -35,7 +35,7 @@
   function toSite(data) {
     // Pages work in US dollars; the admin's prices are in its default currency.
     const perUsd = (data.currency && data.currency.rate_per_usd) || 1;
-    const usd = (v) => (v == null ? null : Math.round((v / perUsd) * 100) / 100);
+    const usd = (v) => (v == null ? null : v / perUsd); // unrounded, so naira shown = naira charged
 
     const products = (data.products || []).map((p) => ({
       id: p.id,
@@ -76,6 +76,8 @@
   }
 
   function use(data, source) {
+    // Admin > Currency rates: shown prices then match what Paystack and Flutterwave charge.
+    if (data.rates && data.rates.NGN) HG.backend.rates = data.rates;
     const site = toSite(data);
     if (!site.products.length) return false; // nothing published yet: keep the samples
     HG.products = site.products;
@@ -104,6 +106,103 @@
       clearTimeout(timer);
     }
     return HG.backend;
+  };
+
+  /* ---------- API calls ---------- */
+
+  const SESSION_KEY = "hg_session";
+  const readSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { return null; } };
+
+  // Sends a request to the backend. body: object (JSON) or FormData. Throws Error(message).
+  HG.http = async function (path, { method = "GET", body, auth = true } = {}) {
+    if (!API) throw new Error("The shop isn't connected yet. Please try again later.");
+    const headers = { Accept: "application/json" };
+    const session = readSession();
+    if (auth && session && session.token) headers.Authorization = "Bearer " + session.token;
+    if (body && !(body instanceof FormData)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(/^https?:/.test(path) ? path : API + path, { method, headers, body }); }
+    catch (e) { throw new Error("We couldn't reach the gallery's system. Check your connection and try again."); }
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (res.status === 401 && auth && session) { HG.auth.clear(); }
+    const failed = !res.ok || data.result === false || data.ok === false;
+    if (failed) {
+      let msg = data.message || (data.errors && Object.values(data.errors).flat()[0]) || "Something went wrong (" + res.status + "). Please try again.";
+      if (Array.isArray(msg)) msg = msg.join(" ");
+      if (res.status === 429) msg = "Too many attempts. Please wait a minute and try again.";
+      const err = new Error(msg); err.status = res.status; err.data = data; throw err;
+    }
+    return data;
+  };
+
+  /* ---------- accounts ---------- */
+
+  HG.auth = {
+    get session() { return readSession(); },
+    get user() { const s = readSession(); return s && s.user; },
+    set(token, user) {
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token, user: { id: user.id, name: user.name, email: user.email, phone: user.phone || "" } })); } catch (e) {}
+    },
+    clear() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} },
+    async login(email, password) {
+      const r = await HG.http("/api/v2/auth/login", { method: "POST", auth: false, body: { email, password, login_by: "email" } })
+        .catch((e) => { if (/unauthori[sz]ed|not found|user/i.test(e.message)) e.message = "That email and password don't match an account."; throw e; });
+      if (!r.access_token) throw new Error(r.message || "Those details didn't match an account.");
+      this.set(r.access_token, r.user);
+      await HG.syncFavourites();
+      return r.user;
+    },
+    async register(name, email, password) {
+      const r = await HG.http("/api/v2/auth/signup", { method: "POST", auth: false,
+        body: { name, email_or_phone: email, password, password_confirmation: password, register_by: "email" } });
+      if (!r.access_token) throw new Error(r.message || "We couldn't create your account.");
+      this.set(r.access_token, r.user);
+      await HG.syncFavourites();
+      return r.user;
+    },
+    async logout() {
+      try { await HG.http("/api/v2/auth/logout"); } catch (e) {}
+      this.clear();
+    }
+  };
+
+  // Favourites: merge this browser's list with the account's wishlist.
+  HG.syncFavourites = async function () {
+    if (!HG.auth.user || HG.backend.source === "sample") return;
+    try {
+      const local = new Set(JSON.parse(localStorage.getItem("hg_favs") || "[]"));
+      const r = await HG.http("/api/v2/wishlists");
+      const remote = new Set((r.data || []).map((w) => w.product && w.product.slug).filter(Boolean));
+      const known = new Set((HG.products || []).map((p) => p.id));
+      await Promise.all([...local].filter((id) => !remote.has(id) && known.has(id))
+        .map((id) => HG.http("/api/v2/wishlists-add-product/" + encodeURIComponent(id)).catch(() => {})));
+      const merged = [...new Set([...local, ...remote])];
+      localStorage.setItem("hg_favs", JSON.stringify(merged));
+      if (HG.favs) { HG.favs.clear(); merged.forEach((id) => HG.favs.add(id)); }
+    } catch (e) { /* favourites stay local */ }
+  };
+  HG.saveFavourite = function (id, on) {
+    if (!HG.auth.user || HG.backend.source === "sample") return;
+    HG.http("/api/v2/wishlists-" + (on ? "add" : "remove") + "-product/" + encodeURIComponent(id)).catch(() => {});
+  };
+
+  /* ---------- orders and payment ---------- */
+
+  // Amounts from orders are in the shop currency (naira).
+  HG.ngn = (n) => "₦" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  HG.orderPage = (code) => location.origin + location.pathname.replace(/[^/]*$/, "") + "order.html" + (code ? "?code=" + encodeURIComponent(code) : "");
+
+  // Sends the buyer on to Paystack or Flutterwave, as the backend's "next" step says.
+  HG.followPayment = async function (next) {
+    if (!next) return false;
+    if (next.action === "redirect" && next.url) { location.href = next.url; return true; }
+    if (next.action === "fetch_redirect" && next.url) {
+      const r = await HG.http(next.url, { auth: false });
+      if (!r.url) throw new Error(r.message || "We couldn't open the payment page. Please try again.");
+      location.href = r.url; return true;
+    }
+    return false;
   };
 
   // Start now, while the rest of the page loads; app.js waits for it before pages render.

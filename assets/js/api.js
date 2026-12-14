@@ -26,7 +26,8 @@
     v instanceof File ? { file: v.name, size: v.size, type: v.type } : v));
 
   HG.api = {
-    endpoint: null, // e.g. "https://api.hareandgrouse.com/forms": data is sent as multipart/form-data
+    // The backend's forms endpoint (backend.js). Data is sent as multipart/form-data.
+    get endpoint() { return HG.backend && HG.backend.url ? "/api/v2/hg/forms" : null; },
 
     async send(type, data) {
       if (this.endpoint) {
@@ -34,13 +35,11 @@
         body.append("type", type);
         const json = {};
         Object.entries(data).forEach(([k, v]) => {
-          if (Array.isArray(v) && v[0] instanceof File) v.forEach((f) => body.append(k, f));
-          else json[k] = v;
+          if (Array.isArray(v) && v[0] instanceof File) v.forEach((f) => body.append(k + "[]", f));
+          else if (!(Array.isArray(v) && !v.length && k === "images")) json[k] = v;
         });
         body.append("data", JSON.stringify(json));
-        const res = await fetch(this.endpoint, { method: "POST", body });
-        if (!res.ok) throw new Error("The server could not accept this form (" + res.status + ").");
-        return res.json();
+        return HG.http(this.endpoint, { method: "POST", body, auth: false });
       }
       // No backend yet: keep a local copy so the flow can be tested.
       const ref = makeRef(type);

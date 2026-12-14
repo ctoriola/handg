@@ -87,9 +87,17 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/api.js"></script>
   <script>
-    document.addEventListener("hg:ready", () => {
+    document.addEventListener("hg:ready", async () => {
       const $ = (id) => document.getElementById(id);
       const ev = HG.event("night-in-1960");
+      // Live prices and availability from the gallery's system (tickets are products in the admin).
+      const live = HG.backend.url ? await HG.http("/api/v2/hg/events", { auth: false }).then((r) => r.tickets).catch(() => null) : null;
+      const methods = HG.backend.url ? await HG.http("/api/v2/hg/checkout/options", { auth: false }).then((r) => r.methods || []).catch(() => []) : [];
+      ev.tickets.forEach((t) => {
+        const k = ("TIX-" + ev.id + "-" + t.id).toUpperCase();
+        if (live && live[k]) { if (live[k].price_ngn) t.price = live[k].price_ngn; t.closed = !live[k].on_sale; }
+        else if (live) t.closed = true;
+      });
       const first = HG.eventStart(ev.days[0], ev.startTime);
       const lastNightEnd = new Date(HG.eventStart(ev.days[ev.days.length - 1], "23:59").getTime());
       const range = `${HG.dayLabel(ev.days[0], { weekday: "short", day: "numeric" })} – ${HG.dayLabel(ev.days[ev.days.length - 1], { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
@@ -142,7 +150,7 @@
       const qty = {};
       $("ticketList").innerHTML = ev.tickets.map((t) => {
         const saving = t.days > 1 ? dayPrice[t.tier] * t.days - t.price : 0;
-        const soldOut = t.days > 1 ? Date.now() > first.getTime() : !openDays.length;
+        const soldOut = t.closed || (t.days > 1 ? Date.now() > first.getTime() : !openDays.length);
         qty[t.id] = 1;
         return `<article class="ticket ${t.tier === "VIP" ? "vip" : ""}" data-t="${t.id}">
           <div><span class="tag">${t.tier} · ${t.days > 1 ? "All 4 nights" : "1 night"}</span><h3>${t.name}</h3><p class="desc">${t.desc}</p>
@@ -172,12 +180,15 @@
             <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name"></label>
             <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email"><span class="hint">Your tickets are sent here.</span></label>
             <label class="field"><span>Phone / WhatsApp <em>*</em></span><input name="phone" type="tel" required autocomplete="tel" placeholder="+234"></label>
+            ${methods.length ? `<label class="field"><span>Pay with <em>*</em></span><select name="payment" required>${methods.map((m) => `<option value="${m.id}">${m.name}</option>`).join("")}</select></label>` : ""}
             <label class="check field"><input type="checkbox" name="consent" required><span>I agree to the event terms and to Hare &amp; Grouse contacting me about this order.</span></label>
             <button class="btn btn-gold" ${lines.length ? "" : "disabled"}>Continue to Payment</button>
             <p class="form-error" id="orderErr"></p>
             <p class="secure">Payments are processed securely. Prices in Nigerian naira.</p>
           </form>`;
-        $("buyerForm").addEventListener("submit", checkout);
+        const me = HG.auth && HG.auth.user, bf = $("buyerForm");
+        if (me) { bf.name.value = me.name || ""; bf.email.value = me.email || ""; bf.phone.value = me.phone || ""; }
+        bf.addEventListener("submit", checkout);
       };
 
       $("ticketList").addEventListener("click", (e) => {
@@ -213,6 +224,24 @@
         if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
         const btn = form.querySelector("button.btn"); btn.disabled = true; btn.textContent = "Please wait…";
         const buyer = HG.formData(form);
+        if (HG.backend.url) {
+          if (!methods.length) { err.textContent = "Ticket sales open shortly. Please check back soon."; btn.disabled = false; btn.textContent = "Continue to Payment"; return; }
+          try {
+            const res = await HG.http("/api/v2/hg/checkout", { method: "POST", body: {
+              tickets: lines.map((l) => ({ event: ev.id, ticket: l.ticket, day: l.day, qty: l.qty })),
+              buyer: { name: buyer.name, email: buyer.email, phone: buyer.phone },
+              payment: buyer.payment, return_url: HG.orderPage()
+            } });
+            if (res.access_token) HG.auth.set(res.access_token, { ...res.user, phone: buyer.phone });
+            localStorage.setItem("hg_last_order", res.order.code);
+            try { if (!(await HG.followPayment(res.next))) location.href = HG.orderPage(res.order.code); }
+            catch (x) { location.href = HG.orderPage(res.order.code) + "&payment=failed&message=" + encodeURIComponent(x.message); }
+          } catch (x) {
+            err.innerHTML = x.message.replace(/</g, "&lt;") + (/already an account/i.test(x.message) ? ` <a class="link" href="account.html?next=events.html">Sign in</a>` : "");
+            btn.disabled = false; btn.textContent = "Continue to Payment";
+          }
+          return;
+        }
         try {
           const res = await HG.api.submit("ticket_order", {
             event: ev.id, currency: "NGN", total: total(), consent: true,

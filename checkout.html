@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout | Hare &amp; Grouse</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#031706">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="cream page-pad">
+      <div class="wrap">
+        <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html">Shop</a> / Checkout</p>
+        <h1 class="page-title">Checkout</h1>
+        <div id="checkout"><p class="muted">Loading…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    document.addEventListener("hg:ready", async () => {
+      const $ = (id) => document.getElementById(id);
+      const root = $("checkout");
+      const items = HG.bag.map(HG.byId).filter((p) => p && p.available !== false);
+
+      if (!HG.backend.url || HG.backend.source === "sample") {
+        root.innerHTML = `<div class="no-results"><h2>Checkout is opening soon</h2><p class="muted">Our online shop is being connected. To buy a work now, <a class="link" href="curating.html#enquire">contact our specialists</a>.</p></div>`;
+        return;
+      }
+      if (!items.length) {
+        root.innerHTML = `<div class="no-results"><h2>Your bag is empty</h2><p class="muted"><a class="link" href="shop.html">Discover something extraordinary</a>.</p></div>`;
+        return;
+      }
+
+      let methods = [];
+      try { methods = (await HG.http("/api/v2/hg/checkout/options", { auth: false })).methods || []; } catch (e) {}
+      const me = HG.auth.user;
+      const subtotal = items.reduce((s, p) => s + p.price, 0);
+
+      root.innerHTML = `
+        <div class="co-grid">
+          <form class="hg-form" id="coForm" novalidate>
+            <fieldset>
+              <legend>Your details</legend>
+              ${me ? `<p class="small muted" style="margin-bottom:14px">Signed in as ${me.email}. <a class="link" href="#" id="signOut">Not you?</a></p>`
+                   : `<p class="small muted" style="margin-bottom:14px">Already have an account? <a class="link" href="account.html?next=checkout.html">Sign in</a>. Otherwise we'll create one for you and email your password, so you can follow your order.</p>`}
+              <div class="fields">
+                <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name" value="${me ? me.name : ""}"></label>
+                <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email" value="${me ? me.email : ""}" ${me ? "readonly" : ""}></label>
+                <label class="field full"><span>Phone / WhatsApp <em>*</em></span><input name="phone" type="tel" required autocomplete="tel" placeholder="+234" value="${me && me.phone ? me.phone : ""}"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Delivery address</legend>
+              <div class="fields">
+                <label class="field"><span>Country <em>*</em></span><select name="country_id" id="coCountry" required><option value="">Loading…</option></select></label>
+                <label class="field"><span>State / region</span><select name="state_id" id="coState"><option value="">Choose a country first</option></select></label>
+                <label class="field"><span>City <em>*</em></span><input name="city" required autocomplete="address-level2"></label>
+                <label class="field"><span>Postal code</span><input name="postal_code" autocomplete="postal-code"></label>
+                <label class="field full"><span>Street address <em>*</em></span><input name="address" required autocomplete="street-address" placeholder="House number, street, area"></label>
+                <label class="field full"><span>Delivery notes</span><textarea name="note" maxlength="1000" placeholder="Gate code, best time to deliver, framing or hanging requests"></textarea></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Payment</legend>
+              ${methods.length ? `<div class="pay-opts">${methods.map((m, i) => `
+                <label class="pay-opt"><input type="radio" name="payment" value="${m.id}" ${i ? "" : "checked"}><span><strong>${m.name}</strong>
+                  <small>${m.id === "bank_transfer" ? "We'll show our account details next. The work is held for you for 3 days." : "You'll be taken to a secure payment page."}</small></span></label>`).join("")}</div>`
+                : `<p class="form-error">Online payment isn't available right now. Please <a class="link" href="curating.html#enquire">contact us</a> to complete your purchase.</p>`}
+            </fieldset>
+            <label class="check field"><input type="checkbox" name="consent" required><span>I agree to the <a class="link" href="#">conditions of sale</a>.</span></label>
+            <p class="form-error" id="coErr"></p>
+            <button class="btn btn-dark" type="submit" ${methods.length ? "" : "disabled"}>Place Order · ${HG.ngn(Math.round(HG.convert(subtotal, "NGN")))}</button>
+          </form>
+          <aside class="co-summary">
+            <h3>Your order</h3>
+            ${items.map((p) => `<div class="bag-item"><img src="${HG.img(p.img)}" alt=""><div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p></div><strong>${HG.money(p.price, "NGN")}</strong></div>`).join("")}
+            <div class="sum" style="margin-top:18px"><span>Subtotal</span><strong>${HG.money(subtotal, "NGN")}</strong></div>
+            <p class="muted small">Delivery is arranged by the gallery with insured fine-art couriers; any delivery charge set for a work is added to the total.${HG.currency !== "NGN" ? ` About ${HG.money(subtotal)}.` : ""} You pay in naira.</p>
+          </aside>
+        </div>`;
+
+      $("signOut")?.addEventListener("click", async (e) => { e.preventDefault(); await HG.auth.logout(); location.reload(); });
+
+      // countries and states
+      const country = $("coCountry"), state = $("coState");
+      try {
+        const list = (await HG.http("/api/v2/countries", { auth: false })).data || [];
+        country.innerHTML = `<option value="">Choose a country</option>` + list.map((c) => `<option value="${c.id}" ${c.code === "NG" ? "selected" : ""}>${c.name}</option>`).join("");
+      } catch (e) { country.innerHTML = `<option value="">Couldn't load countries</option>`; }
+      const loadStates = async () => {
+        state.innerHTML = `<option value="">Loading…</option>`;
+        if (!country.value) { state.innerHTML = `<option value="">Choose a country first</option>`; return; }
+        try {
+          const list = (await HG.http("/api/v2/states-by-country/" + country.value, { auth: false })).data || [];
+          state.innerHTML = `<option value="">${list.length ? "Choose one" : "Not needed"}</option>` + list.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+        } catch (e) { state.innerHTML = `<option value="">—</option>`; }
+      };
+      country.addEventListener("change", loadStates);
+      loadStates();
+
+      $("coForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target, err = $("coErr"), btn = form.querySelector("button[type=submit]");
+        err.textContent = "";
+        if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
+        const d = HG.formData(form);
+        btn.disabled = true; const label = btn.textContent; btn.textContent = "Placing your order…";
+        try {
+          const res = await HG.http("/api/v2/hg/checkout", { method: "POST", body: {
+            items: items.map((p) => ({ id: p.id, qty: 1 })),
+            buyer: { name: d.name, email: d.email, phone: d.phone },
+            address: { address: d.address, city: d.city, state_id: d.state_id || null, country_id: d.country_id, postal_code: d.postal_code },
+            payment: d.payment, note: d.note, return_url: HG.orderPage()
+          } });
+          if (res.access_token) HG.auth.set(res.access_token, { ...res.user, phone: d.phone });
+          HG.bag = []; localStorage.setItem("hg_bag", "[]");
+          localStorage.setItem("hg_last_order", res.order.code);
+          btn.textContent = "Opening payment…";
+          try { if (!(await HG.followPayment(res.next))) location.href = HG.orderPage(res.order.code); }
+          catch (x) { location.href = HG.orderPage(res.order.code) + "&payment=failed&message=" + encodeURIComponent(x.message); }
+        } catch (x) {
+          err.innerHTML = x.message.replace(/</g, "&lt;") + (/already an account/i.test(x.message) ? ` <a class="link" href="account.html?next=checkout.html">Sign in</a>` : "");
+          btn.disabled = false; btn.textContent = label;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

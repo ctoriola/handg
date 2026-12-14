@@ -32,11 +32,16 @@
       <label for="offerAmt" id="offerLbl">Your offer</label>
       <input id="offerAmt" type="number" min="1">
       <p class="muted small" id="offerFx" style="margin-top:6px"></p>
+      <label for="offerName">Your name</label>
+      <input id="offerName" required autocomplete="name">
       <label for="offerEmail">Email</label>
-      <input id="offerEmail" type="email" required>
+      <input id="offerEmail" type="email" required autocomplete="email">
+      <label for="offerPhone">Phone / WhatsApp (optional)</label>
+      <input id="offerPhone" type="tel" autocomplete="tel" placeholder="+234">
       <label for="offerNote">Message (optional)</label>
       <textarea id="offerNote" rows="3"></textarea>
-      <button class="btn btn-dark block">Submit Offer</button>
+      <p class="form-error" id="offerErr"></p>
+      <button class="btn btn-dark block" id="offerSend">Submit Offer</button>
     </form>
   </div>
 
@@ -46,6 +51,7 @@
   <script src="assets/js/auction-data.js"></script>
   <script src="assets/js/backend.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
   <script>
     document.addEventListener("hg:ready", () => {
       const $ = id => document.getElementById(id);
@@ -73,7 +79,7 @@
           ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${[p.style, period].filter(Boolean).join(" · ")}</span>`}
           <h1 ${p.artist ? 'style="font-style:italic"' : ""}>${p.name}</h1>
           <p class="muted">${[p.material, p.dims].filter(Boolean).join(" · ")}</p>
-          <p class="pdp-price">${sold ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && HG.currency !== "USD" ? `<p class="muted small">US$${p.price.toLocaleString("en-US")}</p>` : ""}
+          <p class="pdp-price">${sold ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && !sold ? `<p class="muted small">${HG.currency === "NGN" ? "About " + HG.money(p.price, "USD") : "You pay " + HG.money(p.price, "NGN")}</p>` : ""}
           <p class="muted small" style="margin-top:6px">Shipping quote available at checkout · Duties may apply</p>
           <div class="pdp-actions">
             <div class="row">
@@ -139,7 +145,26 @@
       $("offerBtn")?.addEventListener("click", openOffer);
       $("offerClose").onclick = () => modal.classList.remove("on");
       modal.onclick = e => { if (e.target === modal) modal.classList.remove("on"); };
-      $("offerForm").onsubmit = e => { e.preventDefault(); modal.classList.remove("on"); HG.toast("Thank you. A specialist will be in touch shortly."); };
+      const me = HG.auth && HG.auth.user;
+      if (me) { $("offerName").value = me.name || ""; $("offerEmail").value = me.email || ""; $("offerPhone").value = me.phone || ""; }
+      $("offerForm").onsubmit = async e => {
+        e.preventDefault();
+        const send = $("offerSend"), err = $("offerErr");
+        err.textContent = "";
+        if (!$("offerForm").checkValidity()) { err.textContent = "Please enter your name and email."; return; }
+        send.disabled = true;
+        try {
+          const amt = $("offerAmt").value;
+          const res = await HG.api.submit("offer", {
+            product: p.id, name: $("offerName").value.trim(), email: $("offerEmail").value.trim(), phone: $("offerPhone").value.trim(),
+            offer: amt ? HG.sym() + Number(amt).toLocaleString("en-US") + " (" + HG.currency + ")" : "",
+            message: $("offerNote").value.trim(), page: location.href
+          });
+          modal.classList.remove("on");
+          HG.toast("Thank you. A specialist will be in touch shortly." + (res.ref && !res.local ? " Ref " + res.ref : ""));
+        } catch (x) { err.textContent = x.message; }
+        finally { send.disabled = false; }
+      };
 
       // similar
       const sim = HG.products.filter(x => x.id !== p.id && (x.artist && x.artist === p.artist || x.cat === p.cat)).sort((a, b) => (b.artist === p.artist) - (a.artist === p.artist)).slice(0, 4);
