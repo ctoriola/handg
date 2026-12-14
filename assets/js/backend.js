@@ -53,7 +53,8 @@
       price: usd(p.price),
       was: usd(p.was),
       sale: !!p.sale,
-      isNew: !!p.isNew,
+      isNew: !!p.isNew, // the backend decides: latest few works still for sale
+      added: p.added || "",
       available: p.available !== false,
       img: p.img,
       gallery: p.gallery && p.gallery.length ? p.gallery : p.img ? [p.img] : [],
