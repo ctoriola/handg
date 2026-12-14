@@ -96,14 +96,14 @@
     return `<article class="card">
       <a class="card-img" href="product.html?id=${p.id}">
         <img src="${HG.img(p.img)}" alt="${p.name}" loading="lazy">
-        ${p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
+        ${p.available === false ? '<span class="badge badge-light">Sold</span>' : p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
       </a>
       <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save ${p.name}">${ico.heart}</button>
       <a class="card-body" href="product.html?id=${p.id}">
         ${p.artist ? `<p class="card-artist">${p.artist}</p>` : ""}
         <h3 class="${p.artist ? "work-title" : ""}">${p.name}</h3>
-        ${p.artist ? `<p class="meta">${p.material}</p>` : `<p class="meta">${p.sub} · ${p.period.replace("-", "–")}</p>`}
-        <p class="price">${p.price ? (p.was ? `<s>${HG.money(p.was)}</s> ` : "") + HG.money(p.price) : "Price on request"}</p>
+        <p class="meta">${p.artist ? p.material || p.medium || "" : HG.byline(p)}</p>
+        <p class="price">${p.available === false ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s> ` : "") + HG.money(p.price) : "Price on request"}</p>
       </a>
     </article>`;
   };
@@ -349,8 +349,21 @@
     const h = $(".site-header");
     window.addEventListener("scroll", () => h.classList.toggle("scrolled", window.scrollY > 40), { passive: true });
 
-    // wait (briefly) for live exchange rates before pages render prices
-    await Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]);
+    // wait (briefly) for live exchange rates, and for the catalogue from the backend
+    // (backend.js), before pages render
+    await Promise.all([
+      Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]),
+      HG.catalogueReady || null
+    ]);
+    if (HG.backend && HG.backend.source !== "sample") {
+      // bag and favourites may hold works that are sold, unpublished or were samples
+      HG.bag = HG.bag.filter((id) => { const p = HG.byId(id); return p && p.available !== false; });
+      HG.favs = new Set([...HG.favs].filter(HG.byId));
+      store.set("bag", HG.bag);
+      store.set("favs", [...HG.favs]);
+    }
+    updateCounts();
+    renderBag();
     $("#fxNote").textContent = HG.fxNote();
     $("#currency").title = HG.fxNote();
     document.dispatchEvent(new Event("hg:ready"));

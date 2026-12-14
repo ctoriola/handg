@@ -44,14 +44,24 @@
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
   <script src="assets/js/app.js"></script>
   <script>
     document.addEventListener("hg:ready", () => {
       const $ = id => document.getElementById(id);
-      const p = HG.byId(new URLSearchParams(location.search).get("id")) || HG.products[0];
+      const p = HG.byId(new URLSearchParams(location.search).get("id"));
+      if (!p) {
+        document.title = "Work not found | Hare & Grouse";
+        $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html">Shop</a>`;
+        $("pdp").innerHTML = `<div class="no-results" style="grid-column:1/-1"><h1>This work is no longer available</h1><p class="muted">It may have been sold or withdrawn. <a class="link" href="shop.html">Browse the collection</a>, or <a class="link" href="curating.html#enquire">ask our curators</a> to find something similar.</p></div>`;
+        $("similar").innerHTML = HG.products.slice(0, 4).map(HG.card).join("");
+        return;
+      }
       document.title = p.name + " | Hare & Grouse";
+      const period = (p.period || "").replace("-", "–"), sold = p.available === false;
+      const row = (label, value) => value ? `<dt>${label}</dt><dd>${value}</dd>` : "";
 
-      $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?cat=${p.cat}">${HG.catName(p.cat)}</a> / <a href="shop.html?cat=${p.cat}&sub=${encodeURIComponent(p.sub)}">${p.sub}</a>`;
+      $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?cat=${p.cat}">${HG.catName(p.cat)}</a>` + (p.sub ? ` / <a href="shop.html?cat=${p.cat}&sub=${encodeURIComponent(p.sub)}">${p.sub}</a>` : "");
 
       const gallery = p.gallery && p.gallery.length ? p.gallery : [p.img];
       $("pdp").innerHTML = `
@@ -60,17 +70,17 @@
           <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0])}" alt="${p.name}"></div>
         </div>
         <div class="pdp-info">
-          ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${p.style} · ${p.period.replace("-", "–")}</span>`}
+          ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${[p.style, period].filter(Boolean).join(" · ")}</span>`}
           <h1 ${p.artist ? 'style="font-style:italic"' : ""}>${p.name}</h1>
-          <p class="muted">${p.material} · ${p.dims}</p>
-          <p class="pdp-price">${p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && HG.currency !== "USD" ? `<p class="muted small">US$${p.price.toLocaleString("en-US")}</p>` : ""}
+          <p class="muted">${[p.material, p.dims].filter(Boolean).join(" · ")}</p>
+          <p class="pdp-price">${sold ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && HG.currency !== "USD" ? `<p class="muted small">US$${p.price.toLocaleString("en-US")}</p>` : ""}
           <p class="muted small" style="margin-top:6px">Shipping quote available at checkout · Duties may apply</p>
           <div class="pdp-actions">
             <div class="row">
-              <button class="btn btn-dark" id="addBag">${p.price ? "Add to Bag" : "Enquire to Purchase"}</button>
+              <button class="btn btn-dark" id="addBag">${sold ? "Enquire About Similar Works" : p.price ? "Add to Bag" : "Enquire to Purchase"}</button>
               <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save to favorites">${HG.ico.heart}</button>
             </div>
-            ${p.price ? `<button class="btn btn-outline" id="offerBtn">Make an Enquiry or Offer</button>` : ""}
+            ${p.price && !sold ? `<button class="btn btn-outline" id="offerBtn">Make an Enquiry or Offer</button>` : ""}
           </div>
           <div class="assure">
             <div>Authenticity guaranteed by Hare &amp; Grouse, with full documentation.</div>
@@ -80,17 +90,14 @@
           <div class="specs">
             <details open><summary>Details</summary>
               <dl>
-                ${p.cat === "art" ? `<dt>Category</dt><dd>${p.sub}</dd>${p.medium ? `<dt>Medium</dt><dd>${p.medium}</dd>` : ""}` : ""}
-                <dt>Dimensions</dt><dd>${p.dims}</dd>
-                <dt>Materials</dt><dd>${p.material}</dd>
-                <dt>Style</dt><dd>${p.style}</dd>
-                <dt>Period</dt><dd>${p.period.replace("-", "–")}</dd>
-                <dt>Condition</dt><dd>${p.condition}</dd>
-                <dt>Reference</dt><dd>${p.id.toUpperCase()}</dd>
+                ${p.cat === "art" ? row("Category", p.sub) + row("Medium", p.medium) : ""}
+                ${row("Dimensions", p.dims)}${row("Materials", p.material)}${row("Style", p.style)}
+                ${row("Period", period)}${row("Condition", p.condition)}
+                ${row("Reference", p.ref || p.id.toUpperCase())}
               </dl>
             </details>
             <details><summary>Description</summary>
-              ${p.desc ? `<p class="txt">${p.desc}</p>` : ""}<p class="txt">${p.desc ? "" : p.artist ? `${p.name} by ${p.artist}, ${p.material.toLowerCase()}. ` : `A fine example of ${p.style.toLowerCase()} design. `}Every work at Hare &amp; Grouse is examined and described by our specialists, and photographs show it as it will arrive. Contact us for additional images, provenance documents or a condition report.</p>
+              ${p.desc ? `<p class="txt">${p.desc}</p>` : ""}<p class="txt">${p.desc ? "" : p.artist ? `${p.name} by ${p.artist}${p.material ? ", " + p.material.toLowerCase() : ""}. ` : p.style ? `A fine example of ${p.style.toLowerCase()} design. ` : ""}Every work at Hare &amp; Grouse is examined and described by our specialists, and photographs show it as it will arrive. Contact us for additional images, provenance documents or a condition report.</p>
             </details>
             <details><summary>Shipping &amp; Returns</summary>
               <p class="txt">Ships from the gallery. Most works dispatch within 5–10 business days with specialist fine-art couriers. Returns are accepted within 7 days of delivery for items not as described.</p>
@@ -115,7 +122,7 @@
         main.querySelector("img").style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
       });
 
-      $("addBag").onclick = () => p.price ? HG.addToBag(p.id) : openOffer();
+      $("addBag").onclick = () => sold ? (location.href = "curating.html#enquire") : p.price ? HG.addToBag(p.id) : openOffer();
 
       // offer modal
       const modal = $("offerModal");

@@ -68,7 +68,7 @@ HG.articles = [
   { title: "Inside the Saleroom: How Our Online Auctions Work", tag: "Auctions", img: "gallery-auction.jpg", read: "5 min read" },
 ];
 
-HG.img = (f) => "assets/photos/" + f;
+HG.img = (f) => (!f ? "assets/img/favicon.png" : /^(https?:)?\/\//.test(f) ? f : "assets/photos/" + f);
 HG.byId = (id) => HG.products.find((p) => p.id === id);
 HG.catName = (slug) => (HG.categories.find((c) => c.slug === slug) || {}).name || "All";
-HG.byline = (p) => p.artist || `${p.sub} · ${p.period.replace("-", "–")}`;
+HG.byline = (p) => p.artist || [p.sub, (p.period || "").replace("-", "–")].filter(Boolean).join(" · ");
