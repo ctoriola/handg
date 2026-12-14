@@ -1,17 +1,17 @@
 /* Hare & Grouse: loads the live catalogue (works and artists) from the Laravel backend.
  *
- * Loaded after data.js and before app.js. It replaces the sample HG.products and HG.artists
- * with what is published in the admin, in the same shape, so every page keeps working as it
- * is. Categories, styles and mediums stay in data.js (they match the admin's categories).
+ * Loaded after data.js and before app.js. It fills HG.products, HG.artists and HG.events with
+ * what is published in the admin, in the shape the pages use. The website keeps no works,
+ * artists or events of its own. Categories, styles and mediums stay in data.js (they match the
+ * admin's categories).
  *
  * Where the backend lives:
  *   - on this computer (localhost): the Laragon site http://api-handg.test
- *   - elsewhere: PRODUCTION_API below. While it is empty, the site shows the sample data.
+ *   - elsewhere: PRODUCTION_API below. While it is empty, the shop is empty and closed.
  *   - window.HG_API_URL, if a page sets it before this file, overrides both.
  *
- * Once a backend is set, the samples are never shown: only works published in the admin (none
- * yet means empty sections). If the backend can't be reached, the last catalogue this browser
- * loaded is used, and failing that, nothing.
+ * If the backend can't be reached, the last catalogue this browser loaded is used, and failing
+ * that, nothing (empty sections).
  */
 (function () {
   const HG = (window.HG = window.HG || {});
@@ -27,7 +27,7 @@
   const CACHE_KEY = "hg_catalogue_v1";
   const TIMEOUT_MS = 8000;
 
-  HG.backend = { url: API, source: "sample" };
+  HG.backend = { url: API, source: "none" }; // live | cached | none
 
   // Text from the admin goes into the page as HTML: neutralise tags and quotes.
   const esc = (v) => (typeof v === "string" ? v.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") : v);
@@ -69,6 +69,7 @@
       img: a.img || "",
       initials: initials(a.name),
       works: a.works || 0,
+      featured: !!a.featured, // the gallery family (Admin > Artists > Featured)
       // Artists with works on sale link to them; others to their Instagram.
       href: a.works ? "shop.html?artist=" + encodeURIComponent(a.name) : a.instagram || "for-artists.html"
     }));
@@ -76,28 +77,31 @@
     return { products, artists };
   }
 
+  // Artists shown as the gallery's own: the featured ones, or everyone if none is featured.
+  HG.galleryArtists = () => { const f = HG.artists.filter((a) => a.featured); return f.length ? f : HG.artists; };
+
   function use(data, source) {
     // Admin > Currency rates: shown prices then match what Paystack and Flutterwave charge.
     if (data.rates && data.rates.NGN) HG.backend.rates = data.rates;
     const site = toSite(data);
     HG.products = site.products;
     HG.artists = site.artists;
+    if (Array.isArray(data.events)) HG.events = data.events;
     HG.backend.source = source;
     return true;
   }
 
   HG.loadCatalogue = async function () {
     if (!API) return HG.backend;
-    // Connected to the gallery: drop the sample works and artists, even before anything is published.
-    HG.products = [];
-    HG.artists = [];
-    HG.backend.source = "none";
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
       const res = await fetch(API + "/api/v2/hg/catalogue", { signal: ctrl.signal, headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
+      // Upcoming events (homepage band); events.html loads its own, with ticket details.
+      data.events = await fetch(API + "/api/v2/hg/events", { signal: ctrl.signal, headers: { Accept: "application/json" } })
+        .then((r) => (r.ok ? r.json() : null)).then((r) => (r && r.events) || []).catch(() => []);
       try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       use(data, "live");
     } catch (err) {
@@ -173,7 +177,7 @@
 
   // Favourites: merge this browser's list with the account's wishlist.
   HG.syncFavourites = async function () {
-    if (!HG.auth.user || HG.backend.source === "sample") return;
+    if (!HG.auth.user || HG.backend.source === "none") return;
     try {
       const local = new Set(JSON.parse(localStorage.getItem("hg_favs") || "[]"));
       const r = await HG.http("/api/v2/wishlists");
@@ -187,7 +191,7 @@
     } catch (e) { /* favourites stay local */ }
   };
   HG.saveFavourite = function (id, on) {
-    if (!HG.auth.user || HG.backend.source === "sample") return;
+    if (!HG.auth.user || HG.backend.source === "none") return;
     HG.http("/api/v2/wishlists-" + (on ? "add" : "remove") + "-product/" + encodeURIComponent(id)).catch(() => {});
   };
 

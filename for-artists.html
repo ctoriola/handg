@@ -140,7 +140,7 @@
     document.addEventListener("hg:ready", () => {
       const $ = (id) => document.getElementById(id);
 
-      $("artistGrid").innerHTML = HG.artists.map((a) => {
+      $("artistGrid").innerHTML = HG.galleryArtists().map((a) => {
         const ext = /^https?:/.test(a.href), ini = a.initials || a.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
         return `<a class="artist" href="${a.href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>
           <div class="artist-img">${a.img ? `<img src="${HG.img(a.img)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>

@@ -191,6 +191,7 @@
         $("evTitle").textContent = ev.title;
         $("evWhen").textContent = `${HG.dayLabel(first, { day: "numeric", month: "long" })} to ${HG.dayLabel(last, { day: "numeric", month: "long", year: "numeric" })} · from 5:00 pm · ${ev.venue}, Abuja`;
         $("evAbout").textContent = ev.summary;
+        if (ev.poster) document.querySelector("#eventBand .poster img").src = HG.img(ev.poster); // from Admin > Events
       }
 
       // rails
@@ -198,10 +199,11 @@
       const rail = (id, sec, list) => list.length ? ($(id).innerHTML = list.map(HG.card).join("")) : $(sec)?.remove();
       rail("newRail", "new", HG.products.filter(p => p.cat === "art"));
       rail("watchRail", "watches", HG.products.filter(p => p.cat === "watches" || p.sub === "Jewelry"));
-      if (!HG.artists.length) $("artists")?.remove();
+      const family = HG.galleryArtists();
+      if (!family.length) $("artists")?.remove();
 
       // artists
-      if (HG.artists.length) $("artistGrid").innerHTML = HG.artists.map(a => {
+      if (family.length) $("artistGrid").innerHTML = family.map(a => {
         const ext = /^https?:/.test(a.href), ini = a.initials || a.name.split(" ").map(w => w[0]).join("").slice(0, 2);
         return `<a class="artist" href="${a.href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>
           <div class="artist-img">${a.img ? `<img src="${HG.img(a.img)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>

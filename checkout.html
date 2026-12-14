@@ -38,7 +38,7 @@
       const root = $("checkout");
       const items = HG.bag.map(HG.byId).filter((p) => p && p.available !== false);
 
-      if (!HG.backend.url || HG.backend.source === "sample") {
+      if (!HG.backend.url) {
         root.innerHTML = `<div class="no-results"><h2>Checkout is opening soon</h2><p class="muted">Our online shop is being connected. To buy a work now, <a class="link" href="curating.html#enquire">contact our specialists</a>.</p></div>`;
         return;
       }

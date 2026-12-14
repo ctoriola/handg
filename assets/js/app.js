@@ -370,8 +370,8 @@
       Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]),
       HG.catalogueReady || null
     ]);
-    if (HG.backend && HG.backend.source !== "sample") {
-      // bag and favourites may hold works that are sold, unpublished or were samples
+    if (HG.backend && HG.backend.source !== "none") {
+      // bag and favourites may hold works that are sold, unpublished or no longer listed
       HG.bag = HG.bag.filter((id) => { const p = HG.byId(id); return p && p.available !== false; });
       HG.favs = new Set([...HG.favs].filter(HG.byId));
       store.set("bag", HG.bag);
