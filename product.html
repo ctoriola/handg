@@ -28,7 +28,7 @@
     <form class="modal-box" id="offerForm">
       <button type="button" class="icon-btn" id="offerClose" aria-label="Close"></button>
       <h3 id="offerTitle">Enquire or Make an Offer</h3>
-      <p class="muted small">Our specialists usually reply within 24 hours. Offers are binding if accepted.</p>
+      <p class="muted small" id="offerIntro">Our specialists usually reply within 24 hours. Offers are binding if accepted.</p>
       <label for="offerAmt" id="offerLbl">Your offer</label>
       <input id="offerAmt" type="number" min="1">
       <p class="muted small" id="offerFx" style="margin-top:6px"></p>
@@ -136,6 +136,9 @@
       function openOffer() {
         modal.classList.add("on");
         $("offerTitle").textContent = p.price ? "Enquire or Make an Offer" : "Enquire to Purchase";
+        $("offerIntro").textContent = p.price ? "Our specialists usually reply within 24 hours. Offers are binding if accepted."
+          : "This work is priced on request. Our specialists will send you the price and details, usually within 24 hours.";
+        $("offerSend").textContent = p.price ? "Submit Offer" : "Request Price";
         $("offerLbl").textContent = p.price ? `Your offer (${HG.currency})` : `Your budget (${HG.currency}, optional)`;
         $("offerAmt").required = !!p.price;
         $("offerAmt").value = p.price ? Math.round(HG.convert(p.price * 0.9)) : "";
@@ -155,13 +158,14 @@
         send.disabled = true;
         try {
           const amt = $("offerAmt").value;
-          const res = await HG.api.submit("offer", {
+          // No price shown: a price request; otherwise an offer.
+          const res = await HG.api.submit(p.price ? "offer" : "price_request", {
             product: p.id, name: $("offerName").value.trim(), email: $("offerEmail").value.trim(), phone: $("offerPhone").value.trim(),
             offer: amt ? HG.sym() + Number(amt).toLocaleString("en-US") + " (" + HG.currency + ")" : "",
             message: $("offerNote").value.trim(), page: location.href
           });
           modal.classList.remove("on");
-          HG.toast("Thank you. A specialist will be in touch shortly." + (res.ref && !res.local ? " Ref " + res.ref : ""));
+          HG.toast((p.price ? "Thank you. A specialist will be in touch shortly." : "Thank you. We'll email you the price shortly.") + (res.ref && !res.local ? " Ref " + res.ref : ""));
         } catch (x) { err.textContent = x.message; }
         finally { send.disabled = false; }
       };

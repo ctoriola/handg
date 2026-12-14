@@ -6,11 +6,12 @@
  *
  * Where the backend lives:
  *   - on this computer (localhost): the Laragon site http://api-handg.test
- *   - elsewhere: PRODUCTION_API below. While it is empty, the site keeps the sample data.
+ *   - elsewhere: PRODUCTION_API below. While it is empty, the site shows the sample data.
  *   - window.HG_API_URL, if a page sets it before this file, overrides both.
  *
- * If the backend can't be reached, the last catalogue this browser loaded is used, and failing
- * that, the samples. While nothing has been published yet, the samples are kept too.
+ * Once a backend is set, the samples are never shown: only works published in the admin (none
+ * yet means empty sections). If the backend can't be reached, the last catalogue this browser
+ * loaded is used, and failing that, nothing.
  */
 (function () {
   const HG = (window.HG = window.HG || {});
@@ -79,15 +80,18 @@
     // Admin > Currency rates: shown prices then match what Paystack and Flutterwave charge.
     if (data.rates && data.rates.NGN) HG.backend.rates = data.rates;
     const site = toSite(data);
-    if (!site.products.length) return false; // nothing published yet: keep the samples
     HG.products = site.products;
-    if (site.artists.length) HG.artists = site.artists;
+    HG.artists = site.artists;
     HG.backend.source = source;
     return true;
   }
 
   HG.loadCatalogue = async function () {
     if (!API) return HG.backend;
+    // Connected to the gallery: drop the sample works and artists, even before anything is published.
+    HG.products = [];
+    HG.artists = [];
+    HG.backend.source = "none";
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
