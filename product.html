@@ -28,15 +28,20 @@
     <form class="modal-box" id="offerForm">
       <button type="button" class="icon-btn" id="offerClose" aria-label="Close"></button>
       <h3 id="offerTitle">Enquire or Make an Offer</h3>
-      <p class="muted small">Our specialists usually reply within 24 hours. Offers are binding if accepted.</p>
+      <p class="muted small" id="offerIntro">Our specialists usually reply within 24 hours. Offers are binding if accepted.</p>
       <label for="offerAmt" id="offerLbl">Your offer</label>
       <input id="offerAmt" type="number" min="1">
       <p class="muted small" id="offerFx" style="margin-top:6px"></p>
+      <label for="offerName">Your name</label>
+      <input id="offerName" required autocomplete="name">
       <label for="offerEmail">Email</label>
-      <input id="offerEmail" type="email" required>
+      <input id="offerEmail" type="email" required autocomplete="email">
+      <label for="offerPhone">Phone / WhatsApp (optional)</label>
+      <input id="offerPhone" type="tel" autocomplete="tel" placeholder="+234">
       <label for="offerNote">Message (optional)</label>
       <textarea id="offerNote" rows="3"></textarea>
-      <button class="btn btn-dark block">Submit Offer</button>
+      <p class="form-error" id="offerErr"></p>
+      <button class="btn btn-dark block" id="offerSend">Submit Offer</button>
     </form>
   </div>
 
@@ -44,14 +49,25 @@
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
   <script>
     document.addEventListener("hg:ready", () => {
       const $ = id => document.getElementById(id);
-      const p = HG.byId(new URLSearchParams(location.search).get("id")) || HG.products[0];
+      const p = HG.byId(new URLSearchParams(location.search).get("id"));
+      if (!p) {
+        document.title = "Work not found | Hare & Grouse";
+        $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html">Shop</a>`;
+        $("pdp").innerHTML = `<div class="no-results" style="grid-column:1/-1"><h1>This work is no longer available</h1><p class="muted">It may have been sold or withdrawn. <a class="link" href="shop.html">Browse the collection</a>, or <a class="link" href="curating.html#enquire">ask our curators</a> to find something similar.</p></div>`;
+        $("similar").innerHTML = HG.products.slice(0, 4).map(HG.card).join("");
+        return;
+      }
       document.title = p.name + " | Hare & Grouse";
+      const period = (p.period || "").replace("-", "–"), sold = p.available === false;
+      const row = (label, value) => value ? `<dt>${label}</dt><dd>${value}</dd>` : "";
 
-      $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?cat=${p.cat}">${HG.catName(p.cat)}</a> / <a href="shop.html?cat=${p.cat}&sub=${encodeURIComponent(p.sub)}">${p.sub}</a>`;
+      $("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="shop.html?cat=${p.cat}">${HG.catName(p.cat)}</a>` + (p.sub ? ` / <a href="shop.html?cat=${p.cat}&sub=${encodeURIComponent(p.sub)}">${p.sub}</a>` : "");
 
       const gallery = p.gallery && p.gallery.length ? p.gallery : [p.img];
       $("pdp").innerHTML = `
@@ -60,17 +76,17 @@
           <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0])}" alt="${p.name}"></div>
         </div>
         <div class="pdp-info">
-          ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${p.style} · ${p.period.replace("-", "–")}</span>`}
+          ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${[p.style, period].filter(Boolean).join(" · ")}</span>`}
           <h1 ${p.artist ? 'style="font-style:italic"' : ""}>${p.name}</h1>
-          <p class="muted">${p.material} · ${p.dims}</p>
-          <p class="pdp-price">${p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && HG.currency !== "USD" ? `<p class="muted small">US$${p.price.toLocaleString("en-US")}</p>` : ""}
+          <p class="muted">${[p.material, p.dims].filter(Boolean).join(" · ")}</p>
+          <p class="pdp-price">${sold ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s>` : "") + HG.money(p.price) : "Price on request"}</p>${p.price && !sold ? `<p class="muted small">${HG.currency === "NGN" ? "About " + HG.money(p.price, "USD") : "You pay " + HG.money(p.price, "NGN")}</p>` : ""}
           <p class="muted small" style="margin-top:6px">Shipping quote available at checkout · Duties may apply</p>
           <div class="pdp-actions">
             <div class="row">
-              <button class="btn btn-dark" id="addBag">${p.price ? "Add to Bag" : "Enquire to Purchase"}</button>
+              <button class="btn btn-dark" id="addBag">${sold ? "Enquire About Similar Works" : p.price ? "Add to Bag" : "Enquire to Purchase"}</button>
               <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save to favorites">${HG.ico.heart}</button>
             </div>
-            ${p.price ? `<button class="btn btn-outline" id="offerBtn">Make an Enquiry or Offer</button>` : ""}
+            ${p.price && !sold ? `<button class="btn btn-outline" id="offerBtn">Make an Enquiry or Offer</button>` : ""}
           </div>
           <div class="assure">
             <div>Authenticity guaranteed by Hare &amp; Grouse, with full documentation.</div>
@@ -80,17 +96,14 @@
           <div class="specs">
             <details open><summary>Details</summary>
               <dl>
-                ${p.cat === "art" ? `<dt>Category</dt><dd>${p.sub}</dd>${p.medium ? `<dt>Medium</dt><dd>${p.medium}</dd>` : ""}` : ""}
-                <dt>Dimensions</dt><dd>${p.dims}</dd>
-                <dt>Materials</dt><dd>${p.material}</dd>
-                <dt>Style</dt><dd>${p.style}</dd>
-                <dt>Period</dt><dd>${p.period.replace("-", "–")}</dd>
-                <dt>Condition</dt><dd>${p.condition}</dd>
-                <dt>Reference</dt><dd>${p.id.toUpperCase()}</dd>
+                ${p.cat === "art" ? row("Category", p.sub) + row("Medium", p.medium) : ""}
+                ${row("Dimensions", p.dims)}${row("Materials", p.material)}${row("Style", p.style)}
+                ${row("Period", period)}${row("Condition", p.condition)}
+                ${row("Reference", p.ref || p.id.toUpperCase())}
               </dl>
             </details>
             <details><summary>Description</summary>
-              ${p.desc ? `<p class="txt">${p.desc}</p>` : ""}<p class="txt">${p.desc ? "" : p.artist ? `${p.name} by ${p.artist}, ${p.material.toLowerCase()}. ` : `A fine example of ${p.style.toLowerCase()} design. `}Every work at Hare &amp; Grouse is examined and described by our specialists, and photographs show it as it will arrive. Contact us for additional images, provenance documents or a condition report.</p>
+              ${p.desc ? `<p class="txt">${p.desc}</p>` : ""}<p class="txt">${p.desc ? "" : p.artist ? `${p.name} by ${p.artist}${p.material ? ", " + p.material.toLowerCase() : ""}. ` : p.style ? `A fine example of ${p.style.toLowerCase()} design. ` : ""}Every work at Hare &amp; Grouse is examined and described by our specialists, and photographs show it as it will arrive. Contact us for additional images, provenance documents or a condition report.</p>
             </details>
             <details><summary>Shipping &amp; Returns</summary>
               <p class="txt">Ships from the gallery. Most works dispatch within 5–10 business days with specialist fine-art couriers. Returns are accepted within 7 days of delivery for items not as described.</p>
@@ -115,7 +128,7 @@
         main.querySelector("img").style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
       });
 
-      $("addBag").onclick = () => p.price ? HG.addToBag(p.id) : openOffer();
+      $("addBag").onclick = () => sold ? (location.href = "curating.html#enquire") : p.price ? HG.addToBag(p.id) : openOffer();
 
       // offer modal
       const modal = $("offerModal");
@@ -123,6 +136,9 @@
       function openOffer() {
         modal.classList.add("on");
         $("offerTitle").textContent = p.price ? "Enquire or Make an Offer" : "Enquire to Purchase";
+        $("offerIntro").textContent = p.price ? "Our specialists usually reply within 24 hours. Offers are binding if accepted."
+          : "This work is priced on request. Our specialists will send you the price and details, usually within 24 hours.";
+        $("offerSend").textContent = p.price ? "Submit Offer" : "Request Price";
         $("offerLbl").textContent = p.price ? `Your offer (${HG.currency})` : `Your budget (${HG.currency}, optional)`;
         $("offerAmt").required = !!p.price;
         $("offerAmt").value = p.price ? Math.round(HG.convert(p.price * 0.9)) : "";
@@ -132,7 +148,27 @@
       $("offerBtn")?.addEventListener("click", openOffer);
       $("offerClose").onclick = () => modal.classList.remove("on");
       modal.onclick = e => { if (e.target === modal) modal.classList.remove("on"); };
-      $("offerForm").onsubmit = e => { e.preventDefault(); modal.classList.remove("on"); HG.toast("Thank you. A specialist will be in touch shortly."); };
+      const me = HG.auth && HG.auth.user;
+      if (me) { $("offerName").value = me.name || ""; $("offerEmail").value = me.email || ""; $("offerPhone").value = me.phone || ""; }
+      $("offerForm").onsubmit = async e => {
+        e.preventDefault();
+        const send = $("offerSend"), err = $("offerErr");
+        err.textContent = "";
+        if (!$("offerForm").checkValidity()) { err.textContent = "Please enter your name and email."; return; }
+        send.disabled = true;
+        try {
+          const amt = $("offerAmt").value;
+          // No price shown: a price request; otherwise an offer.
+          const res = await HG.api.submit(p.price ? "offer" : "price_request", {
+            product: p.id, name: $("offerName").value.trim(), email: $("offerEmail").value.trim(), phone: $("offerPhone").value.trim(),
+            offer: amt ? HG.sym() + Number(amt).toLocaleString("en-US") + " (" + HG.currency + ")" : "",
+            message: $("offerNote").value.trim(), page: location.href
+          });
+          modal.classList.remove("on");
+          HG.toast((p.price ? "Thank you. A specialist will be in touch shortly." : "Thank you. We'll email you the price shortly.") + (res.ref && !res.local ? " Ref " + res.ref : ""));
+        } catch (x) { err.textContent = x.message; }
+        finally { send.disabled = false; }
+      };
 
       // similar
       const sim = HG.products.filter(x => x.id !== p.id && (x.artist && x.artist === p.artist || x.cat === p.cat)).sort((a, b) => (b.artist === p.artist) - (a.artist === p.artist)).slice(0, 4);

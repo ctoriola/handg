@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Account | Hare &amp; Grouse</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#031706">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="cream page-pad">
+      <div class="wrap">
+        <p class="crumbs"><a href="index.html">Home</a> / Your Account</p>
+        <div id="account"><p class="muted">Loading…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    document.addEventListener("hg:ready", async () => {
+      const $ = (id) => document.getElementById(id);
+      const root = $("account");
+      const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      // Only same-site pages, e.g. "checkout.html" or "order.html?code=..."
+      const nextRaw = new URLSearchParams(location.search).get("next") || "";
+      const next = /^[a-z0-9-]+\.html(\?[^\s<>"]*)?$/i.test(nextRaw) ? nextRaw : "";
+      const STATUS = { pending: "Being prepared", confirmed: "Confirmed", picked_up: "Collected", on_the_way: "On its way", delivered: "Delivered", cancelled: "Cancelled" };
+      const PAY = { paid: "Paid", unpaid: "Awaiting payment", Submitted: "Transfer being checked" };
+
+      if (!HG.backend.url) {
+        root.innerHTML = `<div class="no-results"><h2>Accounts are opening soon</h2><p class="muted">Our online shop is being connected.</p></div>`;
+        return;
+      }
+
+      async function signedIn() {
+        const u = HG.auth.user;
+        root.innerHTML = `
+          <h1 class="page-title">Hello, ${esc(u.name.split(" ")[0])}</h1>
+          <p class="muted">${esc(u.email)} · <a class="link" href="#" id="out">Sign out</a></p>
+          <div class="acct-links"><a class="btn btn-outline" href="shop.html?favs=1">Your Favourites</a><a class="btn btn-outline" href="auctions.html#mybids">My Bids</a><a class="btn btn-outline" href="shop.html">Browse the Collection</a></div>
+          <h2 class="serif-h" style="margin-top:40px">Your orders</h2>
+          <div id="orders"><p class="muted">Loading…</p></div>`;
+        $("out").onclick = async (e) => { e.preventDefault(); await HG.auth.logout(); location.href = "account.html"; };
+        try {
+          const r = await HG.http("/api/v2/hg/orders");
+          $("orders").innerHTML = r.orders.length ? `<div class="orders">${r.orders.map((o) => `
+            <a class="order-row" href="order.html?code=${encodeURIComponent(o.code)}">
+              <span><strong>${esc(o.code)}</strong><small>${new Date(o.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span>
+              <span>${o.items.map((i) => esc(i.name)).join(", ")}</span>
+              <span>${PAY[o.payment_status] || esc(o.payment_status)}<small>${o.payment_status === "paid" ? (o.status === "pending" && o.items.length && o.items.every((i) => /^ticket-/.test(i.id || "")) ? "Tickets sent" : STATUS[o.status] || esc(o.status)) : o.status === "cancelled" ? "Cancelled" : ""}</small></span>
+              <strong>${HG.ngn(o.total)}</strong></a>`).join("")}</div>`
+            : `<p class="muted">No orders yet. <a class="link" href="shop.html">Start browsing</a>.</p>`;
+        } catch (x) { $("orders").innerHTML = `<p class="form-error">${esc(x.message)}</p>`; }
+      }
+
+      function signedOut() {
+        root.innerHTML = `
+          <h1 class="page-title">Your account</h1>
+          <p class="muted" style="margin-bottom:28px">Sign in to follow your orders and keep your favourites on every device.</p>
+          <div class="acct-grid">
+            <form class="hg-form" id="inForm" novalidate>
+              <h3 class="serif-h">Sign in</h3>
+              <div class="fields one">
+                <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email"></label>
+                <label class="field"><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label>
+              </div>
+              <p class="form-error"></p>
+              <button class="btn btn-dark" type="submit">Sign In</button>
+              <p class="small" style="margin-top:14px"><a class="link" href="#" id="forgot">Forgotten your password?</a></p>
+            </form>
+            <form class="hg-form" id="upForm" novalidate>
+              <h3 class="serif-h">Create an account</h3>
+              <div class="fields one">
+                <label class="field"><span>Full name</span><input name="name" required autocomplete="name"></label>
+                <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email"></label>
+                <label class="field"><span>Password (at least 6 characters)</span><input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
+              </div>
+              <p class="form-error"></p>
+              <button class="btn btn-outline" type="submit">Create Account</button>
+            </form>
+            <form class="hg-form" id="resetForm" novalidate hidden>
+              <h3 class="serif-h">Reset your password</h3>
+              <p class="small muted" id="resetHint">We'll email you a code.</p>
+              <div class="fields one">
+                <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email"></label>
+                <label class="field" hidden><span>Code from the email</span><input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+                <label class="field" hidden><span>New password (at least 6 characters)</span><input name="password" type="password" minlength="6" autocomplete="new-password"></label>
+              </div>
+              <p class="form-error"></p>
+              <button class="btn btn-dark" type="submit">Email Me a Code</button>
+            </form>
+          </div>`;
+
+        const done = () => { location.href = next || "account.html"; };
+        const wire = (id, fn) => $(id).addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const form = e.target, err = form.querySelector(".form-error"), btn = form.querySelector("button");
+          err.textContent = "";
+          if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
+          btn.disabled = true;
+          try { await fn(HG.formData(form), form); } catch (x) { err.textContent = x.message; }
+          btn.disabled = false;
+        });
+        wire("inForm", async (d) => { await HG.auth.login(d.email, d.password); done(); });
+        wire("upForm", async (d) => { await HG.auth.register(d.name, d.email, d.password); done(); });
+        $("forgot").onclick = (e) => { e.preventDefault(); $("resetForm").hidden = false; $("resetForm").scrollIntoView({ behavior: "smooth" }); };
+        let codeSent = false;
+        wire("resetForm", async (d, form) => {
+          if (!codeSent) {
+            await HG.http("/api/v2/auth/password/forget_request", { method: "POST", auth: false, body: { email_or_phone: d.email, send_code_by: "email" } });
+            codeSent = true;
+            form.querySelectorAll("label[hidden]").forEach((l) => { l.hidden = false; l.querySelector("input").required = true; });
+            $("resetHint").textContent = "Check your email for a 6-digit code, then choose a new password.";
+            form.querySelector("button").textContent = "Set New Password";
+            return;
+          }
+          await HG.http("/api/v2/auth/password/confirm_reset", { method: "POST", auth: false, body: { verification_code: d.code, password: d.password } });
+          await HG.auth.login(d.email, d.password);
+          done();
+        });
+      }
+
+      HG.auth.user ? signedIn() : signedOut();
+    });
+  </script>
+</body>
+</html>

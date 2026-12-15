@@ -62,6 +62,7 @@
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
   <script src="assets/js/app.js"></script>
   <script>
     document.addEventListener("hg:ready", () => {
@@ -132,7 +133,7 @@
         if (state.max) list = list.filter(p => p.price && HG.convert(p.price) <= +state.max);
         if (state.sort === "low") list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
         if (state.sort === "high") list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
-        if (state.sort === "new") list.sort((a, b) => (b.isNew | 0) - (a.isNew | 0));
+        if (state.sort === "new") list.sort((a, b) => (b.added || "").localeCompare(a.added || ""));
 
         // title + crumbs
         const one = state.cats.size === 1 ? [...state.cats][0] : null;

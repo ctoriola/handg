@@ -1,53 +1,78 @@
-/* Hare & Grouse — auction engine (front-end demo)
+/* Hare & Grouse: online auctions, from the gallery's backend (Admin > Auctions).
 
-   Implements the rules a real online saleroom uses:
-     • Bid increments that step up with price
-     • Proxy ("max") bidding: you set a ceiling, the system bids for you only as much as needed
-     • Earlier bid wins a tie
-     • Confidential reserves: price jumps to the reserve when a max bid covers it
-     • Staggered lot closing with soft close (a bid in the last 2 minutes extends the lot by 2 minutes)
+   The backend runs the saleroom rules and is the only source of truth:
+     • Bid steps that grow with the price
+     • Maximum ("proxy") bidding: you set a ceiling, and it bids for you only as much as needed
+     • The earlier bid wins a tie
+     • Confidential reserves: the price goes up to the reserve once a maximum covers it
+     • Lots close one by one, with a soft close (a late bid keeps the lot open a little longer)
      • Registration (paddle number) before bidding, watchlist, My Bids, results
-     • 25% buyer's premium shown on every bid confirmation
+     • Buyer's premium on top of the hammer price; the winner pays on the order page
 
-   State is kept in localStorage so the demo works with no server. A simulated "room" of other
-   bidders places bids while a page is open. For production, move placeBid() into the Supabase
-   function in docs/auction-supabase.sql so the server, not the browser, is the source of truth.
+   This file loads the sales (GET /api/v2/hg/auctions), places bids, registers bidders, and
+   refreshes every few seconds while a page is open. Amounts are in naira, the sale currency,
+   and are shown in the visitor's chosen currency.
 */
 (function () {
   const A = (HG.auction = {});
   const MIN = 60 * 1000;
-  const CYCLE = 8 * 60 * MIN;          // demo resets 8 hours after first visit
-  const SOFT_CLOSE = 2 * MIN;
+  const POLL_MS = 5000;
+  let skew = 0;            // server clock minus this browser's clock
+  let increments = [];
+  HG.sales = [];
+  HG.sale = (id) => HG.sales.find((s) => s.id === id);
+  A.me = null;             // { name, email, phone, paddle, approved } when signed in
   A.PREMIUM = 0.25;
-  const KEY = "hg_auction_v1";
+  A.SOFT_CLOSE_MIN = 2;
+  A.PAY_DAYS = 3;
+  A.now = () => Date.now() + skew;
 
-  /* ---------------- persistence ---------------- */
-  let db;
-  function load() {
-    try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { db = {}; }
-    const now = Date.now();
-    if (!db.anchor || now > db.anchor + CYCLE) {
-      db = { anchor: now, lots: {}, reg: db.reg || null, watch: db.watch || [], notes: [] };
-      save();
-    }
+  /* ---------------- loading ---------------- */
+  function apply(data) {
+    skew = (data.now || Date.now()) - Date.now();
+    increments = data.increments || increments;
+    A.SOFT_CLOSE_MIN = data.soft_close_minutes ?? A.SOFT_CLOSE_MIN;
+    A.PAY_DAYS = data.pay_days ?? A.PAY_DAYS;
+    // Update the sale and lot objects in place, so pages holding them see the new state.
+    const known = new Map(HG.sales.map((s) => [s.id, s]));
+    HG.sales = (data.sales || []).map((ns) => {
+      const os = known.get(ns.id);
+      if (os) {
+        const lots = new Map(os.lots.map((l) => [l.n, l]));
+        ns.lots = ns.lots.map((nl) => (lots.has(nl.n) ? Object.assign(lots.get(nl.n), nl) : nl));
+      }
+      const s = os ? Object.assign(os, ns) : ns;
+      s.past = s.lots.length > 0 && s.lots.every((l) => l.status === "closed") && s.lots.every((l) => l.endsAt < A.now() - 24 * 60 * MIN);
+      return s;
+    });
+    if (HG.sales.length) A.PREMIUM = HG.sales.find((s) => !s.past)?.premium ?? HG.sales[0].premium;
+    A.me = data.me || null;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
-  load();
-
-  A.resetDemo = () => { db.anchor = 0; save(); load(); };
+  A.load = async () => {
+    if (!HG.backend || !HG.backend.url) return;
+    try { apply(await HG.http("/api/v2/hg/auctions")); } catch (e) { console.warn("[HG.auction] Couldn't load the auctions:", e.message); }
+  };
+  /* one lot with its bid history; updates the lot in HG.sales */
+  A.loadLot = async (sale, lot) => {
+    const r = await HG.http(`/api/v2/hg/auctions/${encodeURIComponent(sale.id)}/lots/${lot.n}`);
+    skew = r.now - Date.now();
+    Object.assign(lot, r.lot);
+    if (r.me) A.me = r.me;
+    return lot;
+  };
+  // pages render once the catalogue and the auctions are in (app.js waits for this)
+  HG.catalogueReady = Promise.all([HG.catalogueReady, Promise.resolve(HG.catalogueReady).then(A.load)]);
 
   /* ---------------- money & time ---------------- */
-  /* Sales are conducted in US dollars. Every amount is DISPLAYED in the visitor's chosen
-     currency at the live rate (HG.money), with the US-dollar figure alongside for reference. */
-  A.usd = (n) => "US$" + Math.round(n).toLocaleString("en-US");
-  A.money = (n) => HG.money(n);
-  A.ref = (n) => (HG.currency !== "USD" ? ` <span class="approx">(${A.usd(n)})</span>` : "");
-  A.toUSD = (local) => local / HG.rate();
-  A.inc = (x) =>
-    x < 1000 ? 50 : x < 2000 ? 100 : x < 5000 ? 250 : x < 10000 ? 500 :
-    x < 20000 ? 1000 : x < 50000 ? 2500 : x < 100000 ? 5000 : 10000;
-  A.withPremium = (x) => Math.round(x * (1 + A.PREMIUM));
-
+  // naira -> the visitor's currency (HG.money takes US dollars)
+  const toUsd = (ngn) => ngn / HG.rate("NGN");
+  A.money = (ngn) => HG.money(toUsd(ngn));
+  A.ref = (ngn) => (HG.currency !== "NGN" ? ` <span class="approx">(₦${Math.round(ngn).toLocaleString("en-US")})</span>` : "");
+  A.toSale = (local) => (local / HG.rate()) * HG.rate("NGN");   // an amount typed in the visitor's currency, in naira
+  A.toUSD = A.toSale;                                            // (older name)
+  A.inc = (x) => { for (const [below, step] of increments) if (below === null || x < below) return step; return 5000000; };
+  A.premium = (sale) => (sale && sale.premium != null ? sale.premium : A.PREMIUM);
+  A.withPremium = (x, sale) => Math.round(x * (1 + A.premium(sale)));
   A.fmt = (ms) => {
     if (ms <= 0) return "Closed";
     const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600),
@@ -60,191 +85,82 @@
 
   /* ---------------- lookups ---------------- */
   A.key = (sale, lot) => sale.id + ":" + lot.n;
-  A.lot = (sale, n) => sale.lots.find((l) => l.n === +n);
-  A.opensAt = (sale) => db.anchor + sale.opens * MIN;
-  A.baseEnd = (sale, lot) => db.anchor + (sale.closes + (lot.n - 1) * sale.stagger) * MIN;
-  A.endsAt = (sale, lot) => (sale.past ? A.baseEnd(sale, lot) : A.state(sale, lot).endsAt);
-  A.saleEnd = (sale) => Math.max(...sale.lots.map((l) => A.endsAt(sale, l)));
-  A.saleStart = (sale) => Math.min(...sale.lots.map((l) => A.endsAt(sale, l)));
+  A.lot = (sale, n) => sale && sale.lots.find((l) => l.n === +n);
+  A.opensAt = (sale) => sale.opensAt;
+  A.endsAt = (sale, lot) => lot.endsAt;
+  A.saleEnd = (sale) => Math.max(...sale.lots.map((l) => l.endsAt || 0));
+  // when the next lot closes (the first one, once the sale is over)
+  A.saleStart = (sale) => {
+    const open = sale.lots.filter((l) => A.status(sale, l) !== "closed");
+    return Math.min(...(open.length ? open : sale.lots).map((l) => l.endsAt || Infinity));
+  };
 
   A.status = (sale, lot) => {
-    if (sale.past) return "closed";
-    const now = Date.now();
-    if (now < A.opensAt(sale)) return "upcoming";
-    return now < A.endsAt(sale, lot) ? "live" : "closed";
+    if (lot.status === "closed") return "closed";
+    const now = A.now();
+    if (now < sale.opensAt) return "upcoming";
+    return now < lot.endsAt ? "live" : "closed";
   };
   A.saleStatus = (sale) => {
-    if (sale.past) return "closed";
-    const now = Date.now();
-    if (now < A.opensAt(sale)) return "upcoming";
-    return now < A.saleEnd(sale) ? "live" : "closed";
+    if (!sale.lots.length) return "upcoming";
+    if (sale.lots.every((l) => A.status(sale, l) === "closed")) return "closed";
+    return A.now() < sale.opensAt ? "upcoming" : "live";
   };
 
-  /* deterministic pseudo-random so seeded histories look the same on every reload */
-  function rng(seedStr) {
-    let h = 2166136261;
-    for (const c of seedStr) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-    return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
-  }
-  const paddle = (r) => String(1000 + Math.floor(r() * 8999));
-
-  A.state = (sale, lot) => {
-    const k = A.key(sale, lot);
-    if (db.lots[k]) return db.lots[k];
-    const r = rng(k), bids = [];
-    let amt = lot.start, t = db.anchor - lot.seed * 47 * MIN;
-    for (let i = 0; i < (lot.seed || 0) && amt <= lot.rival; i++) {
-      bids.push({ p: paddle(r), a: amt, t: (t += Math.floor(r() * 40 + 5) * MIN) });
-      amt += A.inc(amt);
-    }
-    const st = {
-      bids, yourMax: 0, rivalMax: lot.rival, rivalCeil: Math.round(lot.rival * 1.3),
-      leader: bids.length ? "room" : null, endsAt: A.baseEnd(sale, lot)
-    };
-    db.lots[k] = st;
-    return st;
-  };
-  A.current = (st) => (st.bids.length ? st.bids[st.bids.length - 1].a : 0);
-  A.nextMin = (sale, lot) => {
-    const st = A.state(sale, lot), c = A.current(st);
-    return st.bids.length ? c + A.inc(c) : lot.start;
-  };
-  A.reserveMet = (sale, lot) => !lot.reserve || A.current(A.state(sale, lot)) >= lot.reserve;
-  A.youBid = (st) => st.bids.some((b) => b.you);
-
+  A.current = (lot) => lot.current || 0;
+  A.nextMin = (sale, lot) => lot.nextMin;
+  A.reserveMet = (sale, lot) => !!lot.reserveMet;
+  A.youBid = (lot) => !!lot.yours;
   /* your relationship to a lot: leading | outbid | won | lost | null */
   A.yours = (sale, lot) => {
-    if (sale.past) return null;
-    const st = A.state(sale, lot);
-    if (!A.youBid(st)) return null;
-    const closed = A.status(sale, lot) === "closed";
-    if (st.leader === "you") return closed ? (A.reserveMet(sale, lot) ? "won" : "lost") : "leading";
-    return closed ? "lost" : "outbid";
+    if (!lot.yours) return null;
+    if (A.status(sale, lot) === "closed" && (lot.yours === "leading" || lot.yours === "outbid"))
+      return lot.yours === "leading" && lot.reserveMet ? "won" : "lost"; // closed here, before the server settles it
+    return lot.yours;
   };
-
-  /* final result for a closed lot */
+  /* final result for a closed lot (hammer price, without the premium) */
   A.result = (sale, lot) => {
-    if (sale.past) return lot.hammer ? { sold: true, price: lot.hammer } : { sold: false };
-    const st = A.state(sale, lot);
-    if (!st.bids.length || !A.reserveMet(sale, lot)) return { sold: false };
-    return { sold: true, price: A.current(st), you: st.leader === "you" };
+    if (lot.result) return { sold: lot.result.sold, price: lot.result.price, you: lot.yours === "won" };
+    const sold = lot.bids > 0 && lot.reserveMet;
+    return { sold, price: sold ? lot.current : null, you: sold && lot.yours === "leading" };
   };
 
   /* ---------------- bidding ---------------- */
-  function push(st, a, who, auto) {
-    st.bids.push({ p: who === "you" ? (db.reg ? db.reg.paddle : "You") : who, a, t: Date.now(), you: who === "you", auto: !!auto });
-  }
-  function softClose(st) {
-    if (st.endsAt - Date.now() < SOFT_CLOSE) { st.endsAt = Date.now() + SOFT_CLOSE; return true; }
-    return false;
-  }
-  function roomPaddle(st) {
-    const last = [...st.bids].reverse().find((b) => !b.you);
-    return last ? last.p : String(1000 + Math.floor(Math.random() * 8999));
-  }
-
-  /** Place (or raise) a maximum bid. Returns { ok, outcome, message } */
-  A.placeBid = (sale, lot, max) => {
-    max = Math.round(+max);
-    const st = A.state(sale, lot);
-    if (A.status(sale, lot) !== "live") return { ok: false, message: "Bidding is not open on this lot." };
-    if (!db.reg) return { ok: false, message: "Please register to bid first." };
-
-    if (st.leader === "you") {
-      if (max <= st.yourMax) return { ok: false, message: `Your maximum is already ${A.money(st.yourMax)}. Enter a higher amount to raise it.` };
-      st.yourMax = max;
-      if (lot.reserve && A.current(st) < lot.reserve && max >= lot.reserve) push(st, lot.reserve, "you");
-      const ext = softClose(st); save();
-      return { ok: true, outcome: "raised", extended: ext, message: `Maximum bid raised to ${A.money(max)}. You are still the highest bidder.` };
+  /** Places (or raises) a maximum bid, in naira. Resolves to { ok, outcome, extended, message }. */
+  A.placeBid = async (sale, lot, max) => {
+    try {
+      const r = await HG.http("/api/v2/hg/auctions/bid", { method: "POST", body: { sale: sale.id, lot: lot.n, max: Math.round(max) } });
+      await A.loadLot(sale, lot).catch(() => {});
+      return { ok: true, outcome: r.outcome, extended: r.extended, message: r.message };
+    } catch (e) {
+      await A.loadLot(sale, lot).catch(() => {});
+      return { ok: false, message: e.message };
     }
-
-    const min = A.nextMin(sale, lot);
-    if (max < min) return { ok: false, message: `The minimum bid is ${A.money(min)}.` };
-
-    const R = st.rivalMax, rp = roomPaddle(st);
-    st.yourMax = max;
-    let outcome;
-    if (max <= R) {
-      // the room's earlier maximum beats yours (ties go to the earlier bid)
-      push(st, max, "you");
-      push(st, Math.min(R, max + A.inc(max)), rp, true);
-      st.leader = "room";
-      outcome = "outbid";
-    } else {
-      if (R >= min && R > A.current(st)) {
-        push(st, R, rp, true);
-        push(st, Math.min(max, R + A.inc(R)), "you", true);
-      } else {
-        push(st, min, "you");
-      }
-      st.leader = "you";
-      if (lot.reserve && A.current(st) < lot.reserve && max >= lot.reserve) push(st, lot.reserve, "you", true);
-      outcome = "leading";
-    }
-    const ext = softClose(st); save();
-    const cur = A.money(A.current(st));
-    return {
-      ok: true, outcome, extended: ext,
-      message: outcome === "leading"
-        ? `You're the highest bidder at ${cur}${A.reserveMet(sale, lot) ? "" : " (reserve not yet met)"}.`
-        : `You've been outbid. Another bidder's maximum was higher. Current bid: ${cur}.`
-    };
-  };
-
-  /* ---------------- the simulated room ---------------- */
-  A.simulate = () => {
-    const events = [];
-    const live = [];
-    HG.sales.forEach((s) => !s.past && s.lots.forEach((l) => A.status(s, l) === "live" && live.push([s, l])));
-    if (!live.length || Math.random() > 0.55) return events;
-    const [sale, lot] = live[Math.floor(Math.random() * live.length)];
-    const st = A.state(sale, lot), cur = A.current(st);
-    const next = st.bids.length ? cur + A.inc(cur) : lot.start;
-    if (next > st.rivalCeil) return events;
-    const who = String(1000 + Math.floor(Math.random() * 8999));
-
-    if (st.leader === "you") {
-      if (Math.random() > 0.5) return events;
-      if (next > st.yourMax) {
-        st.bids.push({ p: who, a: next, t: Date.now() });
-        st.leader = "room"; st.rivalMax = Math.max(st.rivalMax, next);
-        events.push({ type: "outbid", sale, lot, text: `Outbid on Lot ${lot.n}: ${lot.title}. Current bid ${A.money(next)}.` });
-      } else {
-        st.bids.push({ p: who, a: next, t: Date.now() });
-        push(st, Math.min(st.yourMax, next + A.inc(next)), "you", true);
-        events.push({ type: "auto", sale, lot, text: `Your maximum bid responded on Lot ${lot.n}. You're still leading.` });
-      }
-    } else {
-      st.bids.push({ p: who, a: next, t: Date.now() });
-      st.leader = "room"; st.rivalMax = Math.max(st.rivalMax, next);
-      events.push({ type: "room", sale, lot });
-    }
-    if (softClose(st)) events.push({ type: "extended", sale, lot, text: `Lot ${lot.n} extended by 2 minutes after a late bid.` });
-    save();
-    return events;
   };
 
   /* ---------------- registration & watchlist ---------------- */
-  A.reg = () => db.reg;
-  A.register = (data) => {
-    db.reg = { ...data, paddle: String(2000 + Math.floor(Math.random() * 7999)), at: Date.now() };
-    save();
-    return db.reg;
+  A.reg = () => (A.me && A.me.paddle ? A.me : null);
+  const signIn = () => {
+    const here = location.pathname.split("/").pop() + location.search;
+    location.href = "account.html?next=" + encodeURIComponent(here || "auctions.html");
   };
-  A.watching = (sale, lot) => db.watch.includes(A.key(sale, lot));
-  A.toggleWatch = (sale, lot) => {
-    const k = A.key(sale, lot);
-    db.watch = db.watch.includes(k) ? db.watch.filter((x) => x !== k) : [...db.watch, k];
-    save();
-    return db.watch.includes(k);
+  A.watching = (sale, lot) => !!lot.watching;
+  A.toggleWatch = async (sale, lot) => {
+    if (!HG.auth.user) { signIn(); return lot.watching; }
+    const r = await HG.http("/api/v2/hg/auctions/watch", { method: "POST", body: { sale: sale.id, lot: lot.n } });
+    lot.watching = r.watching;
+    return r.watching;
   };
   A.myLots = () => {
     const out = [];
-    HG.sales.forEach((s) => !s.past && s.lots.forEach((l) => (A.youBid(A.state(s, l)) || A.watching(s, l)) && out.push([s, l])));
+    HG.sales.forEach((s) => !s.past && s.lots.forEach((l) => (l.yours || l.watching) && out.push([s, l])));
     return out;
   };
 
   /* ---------------- shared UI ---------------- */
+  const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  A.esc = esc;
+
   A.pill = (sale, lot) => {
     const y = A.yours(sale, lot), s = A.status(sale, lot);
     if (y === "leading") return '<span class="pill pill-gold">Highest bidder</span>';
@@ -256,29 +172,29 @@
   };
 
   A.lotCard = (sale, lot) => {
-    const s = A.status(sale, lot), st = sale.past ? null : A.state(sale, lot);
+    const s = A.status(sale, lot);
     let priceLine;
     if (s === "closed") {
       const r = A.result(sale, lot);
-      priceLine = r.sold ? `<span class="lbl">Sold for</span><strong>${A.money(sale.past ? r.price : A.withPremium(r.price))}</strong>` : `<span class="lbl">Result</span><strong>Unsold</strong>`;
+      priceLine = r.sold ? `<span class="lbl">Sold for</span><strong>${A.money(A.withPremium(r.price, sale))}</strong>` : `<span class="lbl">Result</span><strong>Unsold</strong>`;
     } else if (s === "upcoming") {
       priceLine = `<span class="lbl">Starting bid</span><strong>${A.money(lot.start)}</strong>`;
     } else {
-      const c = A.current(st);
-      priceLine = `<span class="lbl">${c ? "Current bid" : "Starting bid"}</span><strong>${A.money(c || lot.start)}</strong><span class="muted small">${st.bids.length} bid${st.bids.length === 1 ? "" : "s"}</span>`;
+      const c = A.current(lot);
+      priceLine = `<span class="lbl">${c ? "Current bid" : "Starting bid"}</span><strong>${A.money(c || lot.start)}</strong><span class="muted small">${lot.bids} bid${lot.bids === 1 ? "" : "s"}</span>`;
     }
-    const href = `lot.html?sale=${sale.id}&lot=${lot.n}`;
-    return `<article class="lot-card" data-sale="${sale.id}" data-lot="${lot.n}">
-      <a class="card-img" href="${href}"><img src="${HG.img(lot.img)}" alt="${lot.title}" loading="lazy">${A.pill(sale, lot)}</a>
-      ${sale.past ? "" : `<button class="fav ${A.watching(sale, lot) ? "on" : ""}" data-watch="${sale.id}:${lot.n}" aria-label="Watch lot ${lot.n}">${HG.ico.heart}</button>`}
+    const href = `lot.html?sale=${encodeURIComponent(sale.id)}&lot=${lot.n}`;
+    return `<article class="lot-card" data-sale="${esc(sale.id)}" data-lot="${lot.n}">
+      <a class="card-img" href="${href}"><img src="${HG.img(lot.img)}" alt="${esc(lot.title)}" loading="lazy">${A.pill(sale, lot)}</a>
+      ${s === "closed" ? "" : `<button class="fav ${lot.watching ? "on" : ""}" data-watch="${esc(sale.id)}:${lot.n}" aria-label="Watch lot ${lot.n}">${HG.ico.heart}</button>`}
       <a class="card-body" href="${href}">
         <span class="lot-no">Lot ${lot.n}</span>
-        <p class="lot-artist">${lot.artist}</p>
-        <h3>${lot.title}</h3>
+        <p class="lot-artist">${esc(lot.artist)}</p>
+        <h3>${esc(lot.title)}</h3>
         <p class="est">Estimate ${A.money(lot.estLow)} – ${A.money(lot.estHigh)}</p>
         <div class="bidline">${priceLine}</div>
-        ${s === "live" ? `<p class="closes"><span class="dot"></span><span data-countdown="${sale.id}:${lot.n}">${A.fmt(A.endsAt(sale, lot) - Date.now())}</span></p>` :
-          s === "upcoming" ? `<p class="closes muted">Opens ${A.date(A.opensAt(sale))}</p>` : ""}
+        ${s === "live" ? `<p class="closes"><span class="dot"></span><span data-countdown="${esc(sale.id)}:${lot.n}">${A.fmt(lot.endsAt - A.now())}</span></p>` :
+          s === "upcoming" ? `<p class="closes muted">Opens ${A.date(sale.opensAt)}</p>` : ""}
       </a>
     </article>`;
   };
@@ -294,11 +210,11 @@
         <h3 id="regTitle">Register to Bid</h3>
         <p class="muted small">Registration is free and covers every online sale. You'll get a paddle number to bid with.</p>
         <label for="rName">Full name</label><input id="rName" required autocomplete="name">
-        <label for="rEmail">Email</label><input id="rEmail" type="email" required autocomplete="email">
         <label for="rPhone">Phone</label><input id="rPhone" type="tel" required autocomplete="tel">
         <label for="rCountry">Country</label>
         <select id="rCountry" class="select"><option>Nigeria</option><option>United Kingdom</option><option>United States</option><option>Ghana</option><option>South Africa</option><option>Other</option></select>
-        <label class="check"><input type="checkbox" required> I agree to the Conditions of Sale, including the ${A.PREMIUM * 100}% buyer's premium.</label>
+        <label class="check"><input type="checkbox" id="rTerms" required> <span>I agree to the Conditions of Sale, including the <span id="rPremium"></span>% buyer's premium.</span></label>
+        <p class="form-error" id="rErr"></p>
         <button class="btn btn-dark block">Create Paddle</button>
       </form>
     </div>
@@ -316,66 +232,122 @@
     document.querySelectorAll(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("on"); }));
   }
 
+  /* runs then() once the visitor is signed in and registered (sends them to sign in first) */
   A.requireReg = (then) => {
+    if (!HG.auth.user) { signIn(); return; }
     modals();
-    if (db.reg) return then();
+    if (A.reg()) {
+      if (A.me.approved === false) { HG.toast("Your registration is waiting for approval. We'll email you once you can bid."); return; }
+      return then();
+    }
     const m = document.getElementById("regModal");
+    document.getElementById("rName").value = (A.me && A.me.name) || HG.auth.user.name || "";
+    document.getElementById("rPhone").value = (A.me && A.me.phone) || HG.auth.user.phone || "";
+    document.getElementById("rPremium").textContent = Math.round(A.PREMIUM * 100);
+    document.getElementById("rErr").textContent = "";
     m.classList.add("on");
     document.getElementById("rName").focus();
-    document.getElementById("regForm").onsubmit = (e) => {
+    document.getElementById("regForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
-      const r = A.register({ name: v("rName"), email: v("rEmail"), phone: v("rPhone"), country: v("rCountry") });
-      m.classList.remove("on");
-      HG.toast(`Welcome, ${r.name.split(" ")[0]}. Your paddle number is ${r.paddle}.`);
-      document.dispatchEvent(new Event("hg:registered"));
-      then();
+      const btn = e.target.querySelector("button.btn");
+      btn.disabled = true;
+      try {
+        const r = await HG.http("/api/v2/hg/auctions/register", { method: "POST",
+          body: { full_name: v("rName"), phone: v("rPhone"), country: v("rCountry"), terms: document.getElementById("rTerms").checked } });
+        A.me = r.me;
+        m.classList.remove("on");
+        HG.toast(r.message);
+        document.dispatchEvent(new Event("hg:registered"));
+        if (A.me.approved) then();
+      } catch (x) { document.getElementById("rErr").textContent = x.message; }
+      btn.disabled = false;
     };
   };
 
   A.confirmBid = (sale, lot, amount, done) => {
     A.requireReg(() => {
-      const m = document.getElementById("bidModal");
+      const m = document.getElementById("bidModal"), pct = Math.round(A.premium(sale) * 100);
       document.getElementById("bidLot").textContent = `Lot ${lot.n} · ${sale.title}`;
       document.getElementById("bidRows").innerHTML = `
         <div><span>Your maximum bid</span><strong>${A.money(amount)}${A.ref(amount)}</strong></div>
-        <div><span>Buyer's premium (${A.PREMIUM * 100}%)</span><span>${A.money(amount * A.PREMIUM)}</span></div>
-        <div class="total"><span>Total if won at this price</span><strong>${A.money(A.withPremium(amount))}${A.ref(A.withPremium(amount))}</strong></div>
-        <p class="muted small">${HG.currency === "USD" ? "" : `Bids are placed in US dollars, the sale currency. ${HG.currency} amounts use today's rate of $1 = ${HG.sym()}${HG.rate().toLocaleString("en-US", { maximumFractionDigits: 2 })}; your invoice is settled at the rate on the day of payment. `}Plus shipping and any import duties. Paddle ${db.reg.paddle}.</p>`;
+        <div><span>Buyer's premium (${pct}%)</span><span>${A.money(amount * A.premium(sale))}</span></div>
+        <div class="total"><span>Total if won at this price</span><strong>${A.money(A.withPremium(amount, sale))}${A.ref(A.withPremium(amount, sale))}</strong></div>
+        <p class="muted small">${HG.currency === "NGN" ? "" : `Bids are placed in naira, the sale currency. ${HG.currency} amounts use the gallery's rate today. `}Plus delivery where it applies. Paddle ${esc(A.me.paddle)}.</p>`;
       m.classList.add("on");
-      document.getElementById("bidConfirm").onclick = () => {
+      const btn = document.getElementById("bidConfirm");
+      btn.disabled = false;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const res = await A.placeBid(sale, lot, amount);
         m.classList.remove("on");
-        done(A.placeBid(sale, lot, amount));
+        done(res);
       };
     });
   };
 
-  /* live ticking: countdowns update every second; the room bids every few seconds */
-  A.run = (onChange) => {
+  /* live updates: countdowns every second; bids and results from the server every few seconds.
+     onChange receives { type: "room" | "outbid" | "won" | "closed" | "extended", sale, lot, text? }.
+     opts.lot: [sale, lot] to also refresh that lot's bid history. Sale and lot objects are updated in place. */
+  A.run = (onChange, opts = {}) => {
     setInterval(() => {
       document.querySelectorAll("[data-countdown]").forEach((el) => {
         const [sid, n] = el.dataset.countdown.split(":");
         const sale = HG.sale(sid), lot = A.lot(sale, n);
-        const ms = A.endsAt(sale, lot) - Date.now();
+        if (!lot) return;
+        const ms = lot.endsAt - A.now();
         el.textContent = A.fmt(ms);
         el.closest(".closes, .countdown")?.classList.toggle("urgent", ms > 0 && ms < 5 * MIN);
         if (ms <= 0 && !el.dataset.done) { el.dataset.done = 1; onChange && onChange({ type: "closed", sale, lot }); }
       });
     }, 1000);
-    setInterval(() => {
-      const ev = A.simulate();
-      ev.forEach((e) => e.text && HG.toast(e.text));
-      if (ev.length && onChange) ev.forEach(onChange);
-    }, 6000);
+
+    let busy = false;
+    const poll = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      const before = {};
+      HG.sales.forEach((s) => s.lots.forEach((l) => (before[A.key(s, l)] = { bids: l.bids, yours: l.yours, endsAt: l.endsAt, status: l.status })));
+      try {
+        await A.load();
+        if (opts.lot) await A.loadLot(...opts.lot);
+      } catch (e) { busy = false; return; }
+      busy = false;
+      const events = [];
+      HG.sales.forEach((s) => s.lots.forEach((l) => {
+        const b = before[A.key(s, l)];
+        if (!b) return;
+        if (b.yours === "leading" && l.yours === "outbid") events.push({ type: "outbid", sale: s, lot: l, text: `Outbid on Lot ${l.n}: ${l.title}. Current bid ${A.money(l.current)}.` });
+        else if (b.yours !== "won" && l.yours === "won") events.push({ type: "won", sale: s, lot: l, text: `You won Lot ${l.n}: ${l.title}. Your invoice is ready to pay.` });
+        else if (l.bids !== b.bids) events.push({ type: "room", sale: s, lot: l });
+        else if (l.status !== b.status) events.push({ type: "closed", sale: s, lot: l });
+        if (l.endsAt > b.endsAt && l.status !== "closed") events.push({ type: "extended", sale: s, lot: l, text: `Lot ${l.n} extended after a late bid.` });
+      }));
+      events.forEach((e) => e.text && HG.toast(e.text));
+      if (onChange) events.forEach(onChange);
+    };
+    setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
   };
 
-  document.addEventListener("click", (e) => {
+  // terms written into the pages
+  document.addEventListener("hg:ready", () => {
+    document.querySelectorAll("[data-premium]").forEach((el) => (el.textContent = Math.round(A.PREMIUM * 100)));
+    document.querySelectorAll("[data-pay-days]").forEach((el) => (el.textContent = A.PAY_DAYS));
+  });
+
+  document.addEventListener("click", async (e) => {
     const w = e.target.closest("[data-watch]");
     if (!w) return;
     e.preventDefault();
     const [sid, n] = w.dataset.watch.split(":");
-    const sale = HG.sale(sid), on = A.toggleWatch(sale, A.lot(sale, n));
-    document.querySelectorAll(`[data-watch="${w.dataset.watch}"]`).forEach((b) => b.classList.toggle("on", on));
-    HG.toast(on ? `Watching Lot ${n}` : `Stopped watching Lot ${n}`);
+    const sale = HG.sale(sid), lot = A.lot(sale, n);
+    if (!lot) return;
+    try {
+      const on = await A.toggleWatch(sale, lot);
+      document.querySelectorAll(`[data-watch="${w.dataset.watch}"]`).forEach((b) => b.classList.toggle("on", on));
+      HG.toast(on ? `Watching Lot ${n}` : `Stopped watching Lot ${n}`);
+      document.dispatchEvent(new CustomEvent("hg:watch", { detail: { sale, lot, on } }));
+    } catch (x) { HG.toast(x.message); }
   });
 })();

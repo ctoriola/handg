@@ -50,6 +50,12 @@
     return HG.fx;
   };
   HG.fxNote = () => {
+    if (HG.fx.own) {
+      const ngn = HG.rate("NGN").toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return HG.currency === "NGN"
+        ? `Prices in Nigerian naira, the currency you pay in.`
+        : `Prices shown in ${RATES[HG.currency].name} for guidance; you pay in naira. Rates set by Hare & Grouse: $1 = ₦${ngn}.`;
+    }
     const when = new Date(HG.fx.updated).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
     if (HG.currency === "USD") return `Prices in US dollars. Other currencies use live market rates (${HG.fx.source}, updated ${when}).`;
     return `Prices shown in ${RATES[HG.currency].name}, converted from US dollars at $1 = ${RATES[HG.currency].s}${HG.rate().toLocaleString("en-US", { maximumFractionDigits: HG.rate() > 10 ? 2 : 4 })}. ` +
@@ -62,6 +68,7 @@
   HG.toggleFav = (id) => {
     HG.favs.has(id) ? HG.favs.delete(id) : HG.favs.add(id);
     store.set("favs", [...HG.favs]);
+    if (HG.saveFavourite) HG.saveFavourite(id, HG.favs.has(id));
     updateCounts();
     $$(`[data-fav="${id}"]`).forEach((b) => b.classList.toggle("on", HG.favs.has(id)));
     toast(HG.favs.has(id) ? "Saved to Favorites" : "Removed from Favorites");
@@ -96,19 +103,22 @@
     return `<article class="card">
       <a class="card-img" href="product.html?id=${p.id}">
         <img src="${HG.img(p.img)}" alt="${p.name}" loading="lazy">
-        ${p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
+        ${p.available === false ? '<span class="badge badge-light">Sold</span>' : p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
       </a>
       <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save ${p.name}">${ico.heart}</button>
       <a class="card-body" href="product.html?id=${p.id}">
         ${p.artist ? `<p class="card-artist">${p.artist}</p>` : ""}
         <h3 class="${p.artist ? "work-title" : ""}">${p.name}</h3>
-        ${p.artist ? `<p class="meta">${p.material}</p>` : `<p class="meta">${p.sub} · ${p.period.replace("-", "–")}</p>`}
-        <p class="price">${p.price ? (p.was ? `<s>${HG.money(p.was)}</s> ` : "") + HG.money(p.price) : "Price on request"}</p>
+        <p class="meta">${p.artist ? p.material || p.medium || "" : HG.byline(p)}</p>
+        <p class="price">${p.available === false ? "Sold" : p.price ? (p.was ? `<s>${HG.money(p.was)}</s> ` : "") + HG.money(p.price) : "Price on request"}</p>
       </a>
     </article>`;
   };
 
   /* ---------- header ---------- */
+  // the auction menu's "Current Sales" (filled once the sales are loaded from the backend)
+  const navSales = (sales) => sales.filter((s) => !s.past && (s.lots || []).some((l) => l.status !== "closed")).map((s) => `<li><a href="sale.html?id=${encodeURIComponent(s.id)}">${String(s.title).replace(/</g, "&lt;")}</a></li>`).join("");
+
   function header() {
     const mega = (c) => `
       <li class="has-mega">
@@ -138,7 +148,7 @@
               <li><a href="auctions.html#mybids">My Bids &amp; Watchlist</a></li>
               <li><a href="auctions.html#how">How to Bid</a></li>
               <li><a href="index.html#consign">Consign to Auction</a></li></ul></div>
-            <div><h4>Current Sales</h4><ul>${sales.map((s) => `<li><a href="sale.html?id=${s.id}">${s.title}</a></li>`).join("")}</ul></div>
+            <div><h4>Current Sales</h4><ul id="navSales">${navSales(sales)}</ul></div>
             <a class="mega-feature" href="auctions.html"><img src="${HG.img("gallery-auction.jpg")}" alt="" loading="lazy"><span>The Saleroom<small>Bid live online from anywhere in the world.</small></span></a>
           </div>
         </div>
@@ -170,7 +180,7 @@
         </a>
         <div class="actions">
           <button class="icon-btn only-mobile" id="searchBtn" aria-label="Search">${ico.search}</button>
-          <a class="icon-btn hide-mobile" href="auctions.html#mybids" aria-label="Account">${ico.user}<span class="lbl" id="acctLbl">Log In</span></a>
+          <a class="icon-btn hide-mobile" href="account.html" aria-label="Account">${ico.user}<span class="lbl" id="acctLbl">Log In</span></a>
           <a class="icon-btn" href="shop.html?favs=1" aria-label="Favorites">${ico.heart}<span class="count" id="favCount"></span></a>
           <button class="icon-btn" id="bagBtn" aria-label="Shopping bag">${ico.bag}<span class="count" id="bagCount"></span></button>
         </div>
@@ -303,6 +313,7 @@
     updateCounts();
     renderBag();
     try { const r = JSON.parse(localStorage.getItem("hg_auction_v1") || "{}").reg; if (r) $("#acctLbl").textContent = "Paddle " + r.paddle; } catch (e) {}
+    if (HG.auth && HG.auth.user) $("#acctLbl").textContent = HG.auth.user.name.split(" ")[0] || "Account";
 
     $("#currency").addEventListener("change", (e) => {
       store.set("display_currency", e.target.value);
@@ -340,17 +351,46 @@
       const rm = e.target.closest("[data-remove]");
       if (rm) HG.removeFromBag(rm.dataset.remove);
       if (e.target.closest("[data-close]")) closeAll();
-      if (e.target.closest("#checkoutBtn")) toast("Checkout connects to your payment provider (Stripe / Paystack).");
+      if (e.target.closest("#checkoutBtn")) location.href = "checkout.html";
     });
 
-    $("#newsForm").addEventListener("submit", (e) => { e.preventDefault(); e.target.reset(); toast("Thank you. You're on the list."); });
+    $("#newsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target, email = form.querySelector("input").value.trim();
+      try {
+        if (HG.backend && HG.backend.url) await HG.http("/api/v2/hg/forms", { method: "POST", auth: false, body: (() => { const f = new FormData(); f.append("type", "newsletter"); f.append("data", JSON.stringify({ email })); return f; })() });
+        form.reset(); toast("Thank you. You're on the list.");
+      } catch (x) { toast(x.message); }
+    });
 
     // sticky header shadow
     const h = $(".site-header");
     window.addEventListener("scroll", () => h.classList.toggle("scrolled", window.scrollY > 40), { passive: true });
 
-    // wait (briefly) for live exchange rates before pages render prices
-    await Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]);
+    // wait (briefly) for live exchange rates, and for the catalogue from the backend
+    // (backend.js), before pages render
+    await Promise.all([
+      Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]),
+      HG.catalogueReady || null
+    ]);
+    if (HG.backend && HG.backend.source !== "none") {
+      // bag and favourites may hold works that are sold, unpublished or no longer listed
+      HG.bag = HG.bag.filter((id) => { const p = HG.byId(id); return p && p.available !== false; });
+      HG.favs = new Set([...HG.favs].filter(HG.byId));
+      store.set("bag", HG.bag);
+      store.set("favs", [...HG.favs]);
+      if (HG.auth && HG.auth.user) await HG.syncFavourites();
+    }
+    if (HG.backend && HG.backend.rates) {
+      // prices are shown at the gallery's own rates (Admin > Currency), the ones used to charge
+      HG.fx = { rates: { ...HG.backend.rates, USD: 1 }, updated: Date.now(), source: "Hare & Grouse", fetched: Date.now(), stale: false, own: true };
+    }
+    // auction pages load the sales themselves (auction.js); elsewhere fetch them for the menu and search
+    const fillSales = () => { const ul = $("#navSales"); if (ul) ul.innerHTML = navSales(HG.sales || []); };
+    if (HG.auction) fillSales();
+    else if (HG.backend && HG.backend.url) HG.http("/api/v2/hg/auctions", { auth: false }).then((r) => { HG.sales = r.sales || []; fillSales(); }).catch(() => {});
+    updateCounts();
+    renderBag();
     $("#fxNote").textContent = HG.fxNote();
     $("#currency").title = HG.fxNote();
     document.dispatchEvent(new Event("hg:ready"));

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Order | Hare &amp; Grouse</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#031706">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="cream page-pad">
+      <div class="wrap">
+        <p class="crumbs"><a href="index.html">Home</a> / <a href="account.html">Your Account</a> / Order</p>
+        <div id="order"><p class="muted">Loading your order…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    document.addEventListener("hg:ready", async () => {
+      const $ = (id) => document.getElementById(id);
+      const root = $("order");
+      const qs = new URLSearchParams(location.search);
+      const code = qs.get("code") || localStorage.getItem("hg_last_order");
+      const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      let notice = "";
+
+      if (!code) { root.innerHTML = `<div class="no-results"><h2>No order to show</h2><p class="muted"><a class="link" href="account.html">See your orders</a></p></div>`; return; }
+      if (!HG.auth.user) {
+        root.innerHTML = `<div class="no-results"><h2>Sign in to see your order</h2><p class="muted">Order ${esc(code)}. <a class="link" href="account.html?next=${encodeURIComponent("order.html?code=" + code)}">Sign in</a></p></div>`;
+        return;
+      }
+
+      // Back from Paystack: confirm the payment with the gallery's system.
+      const reference = qs.get("reference") || qs.get("trxref");
+      if (reference) {
+        root.innerHTML = `<p class="muted">Confirming your payment…</p>`;
+        try {
+          await HG.http("/api/v2/paystack/success", { method: "POST", auth: false, body: { reference, payment_type: "cart_payment" } });
+        } catch (x) { notice = `<p class="form-error">${esc(x.message)} Your reference: ${esc(reference)}.</p>`; }
+        history.replaceState(null, "", "order.html?code=" + encodeURIComponent(code));
+      }
+      if (qs.get("payment") === "failed") notice = `<p class="form-error">${esc(qs.get("message") || "The payment didn't go through.")}</p>`;
+
+      async function load() {
+        let res;
+        try { res = await HG.http("/api/v2/hg/orders/" + encodeURIComponent(code) + "?return_url=" + encodeURIComponent(HG.orderPage(code))); }
+        catch (x) { root.innerHTML = `<div class="no-results"><h2>We couldn't find that order</h2><p class="muted">${esc(x.message)} <a class="link" href="account.html">See your orders</a></p></div>`; return; }
+        draw(res.order, res.next);
+      }
+
+      function draw(o, next) {
+        const paid = o.payment_status === "paid", cancelled = o.status === "cancelled";
+        const headline = cancelled ? "This order has been cancelled"
+          : paid ? "Thank you. Your payment has been received."
+          : next.action === "bank_transfer" ? "Your order is reserved"
+          : next.action === "awaiting_confirmation" ? "Thank you. We're confirming your transfer."
+          : "Your order is waiting for payment";
+        const sub = cancelled ? "Unpaid orders are released after a while so others can buy the work. Contact us if you'd still like it."
+          : paid && o.items.every((i) => /^ticket-/.test(i.id || "")) ? "Your tickets are below and in your email. We look forward to seeing you."
+          : paid ? "We'll be in touch to arrange delivery. A confirmation has been emailed to you."
+          : next.action === "bank_transfer" ? `Transfer ${HG.ngn(next.amount_ngn)} to the account below. We hold your order for ${next.hold_hours} hours.`
+          : next.action === "awaiting_confirmation" ? "We'll email you as soon as the payment is confirmed, usually within one working day."
+          : o.auction ? `Your auction invoice. Please pay by ${new Date(o.auction.pay_by).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.`
+          : "Complete your payment to secure your order. Unpaid orders are released after an hour.";
+
+        const nightLabel = (d) => new Date(d + "T12:00:00+01:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+        root.innerHTML = `
+          <div class="order-head"><span class="eyebrow">Order ${esc(o.code)}</span><h1 class="page-title">${headline}</h1><p class="muted">${sub}</p>${notice}</div>
+          <div class="co-grid">
+            <div>
+              ${next.action === "bank_transfer" ? `
+                <div class="hg-form">
+                  <h3 class="serif-h">Bank details</h3>
+                  ${(next.banks || []).map((b) => `<dl class="bank"><dt>Bank</dt><dd>${esc(b.bank_name)}</dd><dt>Account name</dt><dd>${esc(b.account_name)}</dd><dt>Account number</dt><dd><strong>${esc(b.account_number)}</strong></dd>${b.routing_number ? `<dt>Sort / routing code</dt><dd>${esc(b.routing_number)}</dd>` : ""}</dl>`).join("")}
+                  <dl class="bank"><dt>Amount</dt><dd><strong>${HG.ngn(next.amount_ngn)}</strong></dd><dt>Reference</dt><dd><strong>${esc(next.reference)}</strong></dd></dl>
+                  ${next.instructions ? `<p class="small muted">${esc(next.instructions)}</p>` : ""}
+                </div>
+                <form class="hg-form" id="trForm" novalidate style="margin-top:24px">
+                  <h3 class="serif-h">I've made the transfer</h3>
+                  <div class="fields">
+                    <label class="field"><span>Name on the account you paid from <em>*</em></span><input name="name" required></label>
+                    <label class="field"><span>Amount sent (₦) <em>*</em></span><input name="amount" type="number" min="1" step="0.01" required value="${next.amount_ngn}"></label>
+                    <label class="field"><span>Transfer reference <em>*</em></span><input name="reference" required></label>
+                    <label class="field"><span>Receipt (optional)</span><input name="receipt" type="file" accept="image/*,application/pdf"></label>
+                  </div>
+                  <p class="form-error" id="trErr"></p>
+                  <button class="btn btn-dark" type="submit">Send Transfer Details</button>
+                </form>` : ""}
+              ${!paid && !cancelled && (next.action === "redirect" || next.action === "fetch_redirect") ? `
+                <div class="hg-form"><h3 class="serif-h">Complete your payment</h3>
+                  <p class="muted small">Total ${HG.ngn(o.total)}.</p><div class="actions-row" id="payBtns"></div><p class="form-error" id="payErr"></p></div>` : ""}
+              ${o.passes && o.passes.length ? `
+                <div class="hg-form" style="margin-bottom:24px">
+                  <h3 class="serif-h">Your tickets</h3>
+                  ${o.passes.some((p) => p.qr)
+                    ? `<p class="muted small">One code per person, per night: show it at the door on your phone or printed. We've emailed them to you too. <a class="link" href="${esc(o.tickets_url)}" target="_blank" rel="noopener">Open your tickets to print</a></p>`
+                    : `<p class="muted small">Your tickets appear here, and are emailed to you, as soon as your payment is confirmed.</p>`}
+                  <div class="tix-grid">${o.passes.map((p) => `
+                    <div class="tix ${p.status === "cancelled" ? "void" : ""}">${p.qr || ""}
+                      <div><strong>${esc(p.ticket)}</strong><br>${esc(nightLabel(p.night))}<br>${esc(p.guest)}${p.note ? ` <span class="muted">(${esc(p.note)})</span>` : ""}<br>
+                        ${p.qr ? `<code>${esc(p.code)}</code>` : ""}${p.status === "cancelled" ? `<br><span class="muted small">Cancelled</span>` : p.checked_in ? `<br><span class="muted small">Checked in</span>` : ""}</div>
+                    </div>`).join("")}</div>
+                </div>` : ""}
+              ${paid || cancelled || next.action === "awaiting_confirmation" ? `<p><a class="btn btn-outline" href="shop.html">Continue Browsing</a></p>` : ""}
+            </div>
+            <aside class="co-summary">
+              <h3>Order summary</h3>
+              ${o.items.map((i) => `<div class="bag-item">${i.img ? `<img src="${esc(i.img)}" alt="">` : "<span></span>"}<div>${i.id && !/^ticket-/.test(i.id) ? `<a href="product.html?id=${esc(i.id)}">${esc(i.name)}</a>` : esc(i.name)}<p class="muted">Qty ${i.qty}</p></div><strong>${HG.ngn(i.price)}</strong></div>`).join("")}
+              ${o.shipping ? `<div class="sum"><span>Delivery</span><span>${HG.ngn(o.shipping)}</span></div>` : ""}
+              ${o.tax ? `<div class="sum"><span>Tax</span><span>${HG.ngn(o.tax)}</span></div>` : ""}
+              <div class="sum" style="margin-top:12px"><span>Total</span><strong>${HG.ngn(o.total)}</strong></div>
+              ${o.notes ? `<p class="small muted" style="white-space:pre-line">${esc(o.notes)}</p>` : ""}
+              ${o.address && o.address.address ? `<p class="small muted">Deliver to: ${esc([o.address.address, o.address.city, o.address.state, o.address.country].filter(Boolean).join(", "))}</p>` : ""}
+            </aside>
+          </div>`;
+
+        $("trForm")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const form = e.target, err = $("trErr"), btn = form.querySelector("button");
+          err.textContent = "";
+          if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
+          btn.disabled = true;
+          try {
+            const r = await HG.http("/api/v2/hg/orders/" + encodeURIComponent(o.code) + "/transfer", { method: "POST", body: new FormData(form) });
+            notice = ""; HG.toast(r.message); load();
+          } catch (x) { err.textContent = x.message; btn.disabled = false; }
+        });
+
+        const box = $("payBtns");
+        if (box) {
+          HG.http("/api/v2/hg/checkout/options", { auth: false }).then((r) => {
+            box.innerHTML = (r.methods || []).filter((m) => m.id !== "bank_transfer").map((m) => `<button class="btn btn-dark" data-pay="${m.id}">Pay with ${m.id === "paystack" ? "Paystack" : "Flutterwave"}</button>`).join("");
+          });
+          box.addEventListener("click", async (e) => {
+            const b = e.target.closest("[data-pay]"); if (!b) return;
+            b.disabled = true;
+            try {
+              const r = await HG.http("/api/v2/hg/orders/" + encodeURIComponent(o.code) + "/pay", { method: "POST", body: { payment: b.dataset.pay, return_url: HG.orderPage(o.code) } });
+              await HG.followPayment(r.next);
+            } catch (x) { $("payErr").textContent = x.message; b.disabled = false; }
+          });
+        }
+      }
+
+      load();
+    });
+  </script>
+</body>
+</html>
