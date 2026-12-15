@@ -766,6 +766,8 @@ section { padding: 72px 0; }
 .order-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
 .order-line small { color: var(--muted); grid-column: 1; }
 .order-line button { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12.5px; color: var(--muted); text-decoration: underline; }
+.order-tax { border-bottom: 0; padding-bottom: 4px; color: var(--muted); }
+.order-tax strong { font-weight: 500; }
 .order-empty { color: var(--muted); font-size: 14.5px; padding: 6px 0 16px; }
 .order-total { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 18px; }
 .order-total strong { font-family: var(--serif); font-size: 30px; font-weight: 500; color: var(--green); }
