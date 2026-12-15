@@ -135,7 +135,67 @@
         });
       }
 
-      HG.auth.user ? signedIn() : signedOut();
+      // "Set your password" link from the welcome email (account made at checkout).
+      async function setPassword(token) {
+        history.replaceState(null, "", "account.html"); // keep the token out of history and shared links
+        root.innerHTML = `<h1 class="page-title">Set your password</h1><div id="setBox"><p class="muted">Checking your link…</p></div>`;
+        const box = $("setBox");
+        let info;
+        try { info = await HG.http("/api/v2/hg/account/set-password/" + encodeURIComponent(token), { auth: false }); }
+        catch (x) { box.innerHTML = `<p class="form-error">${esc(x.message)}</p>`; return; }
+
+        const expired = () => {
+          box.innerHTML = `<div class="hg-form"><p>This link has expired or was already used.</p>
+            <p class="muted small">We can email a new one to the address on the account.</p><p class="form-error"></p>
+            <button class="btn btn-dark" id="resend" type="button">Email Me a New Link</button>
+            <p class="small" style="margin-top:14px"><a class="link" href="account.html">Sign in instead</a></p></div>`;
+          $("resend").onclick = async (e) => {
+            const btn = e.target; btn.disabled = true;
+            try {
+              await HG.http("/api/v2/hg/account/set-password/resend", { method: "POST", auth: false, body: { token } });
+              btn.closest(".hg-form").innerHTML = `<p>A new link is on its way. Please check your email.</p>`;
+            } catch (x) { btn.disabled = false; btn.previousElementSibling.textContent = x.message; }
+          };
+        };
+        if (!info.valid) return expired();
+
+        box.innerHTML = `
+          <p class="muted" style="margin-bottom:24px">For ${esc(info.name)} · ${esc(info.email)}</p>
+          <form class="hg-form" id="setForm" novalidate style="max-width:440px">
+            <input type="email" name="username" value="${esc(info.email)}" autocomplete="username" hidden>
+            <div class="fields one">
+              <label class="field"><span>New password (at least 8 characters)</span><input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+              <label class="field"><span>Type it again</span><input name="password_confirmation" type="password" minlength="8" required autocomplete="new-password"></label>
+            </div>
+            <p class="form-error"></p>
+            <button class="btn btn-dark" type="submit">Set Password</button>
+          </form>`;
+        $("setForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const form = e.target, err = form.querySelector(".form-error"), btn = form.querySelector("button");
+          err.textContent = "";
+          if (!HG.validate(form)) { err.textContent = "Please choose a password of at least 8 characters."; return; }
+          const d = HG.formData(form);
+          if (d.password !== d.password_confirmation) { err.textContent = "The two passwords don't match."; return; }
+          btn.disabled = true;
+          try {
+            const r = await HG.http("/api/v2/hg/account/set-password", { method: "POST", auth: false, body: { token, password: d.password, password_confirmation: d.password_confirmation } });
+            HG.auth.set(r.access_token, r.user);
+            await HG.syncFavourites();
+            const lbl = document.getElementById("acctLbl"); if (lbl) lbl.textContent = r.user.name.split(" ")[0] || "Account";
+            root.innerHTML = `<h1 class="page-title">Password set</h1>
+              <p class="muted">You can now sign in with ${esc(r.user.email)} on any device.</p>
+              <div class="acct-links"><a class="btn btn-dark" href="account.html">Your Account</a><a class="btn btn-outline" href="shop.html">Browse the Collection</a></div>`;
+          } catch (x) {
+            if (x.data && x.data.expired) return expired();
+            err.textContent = x.message; btn.disabled = false;
+          }
+        });
+      }
+
+      const setToken = new URLSearchParams(location.search).get("set");
+      if (setToken) setPassword(setToken);
+      else HG.auth.user ? signedIn() : signedOut();
     });
   </script>
 </body>
