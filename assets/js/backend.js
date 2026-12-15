@@ -7,7 +7,7 @@
  *
  * Where the backend lives:
  *   - on this computer (localhost): the Laragon site http://api-handg.test
- *   - elsewhere: PRODUCTION_API below. While it is empty, the shop is empty and closed.
+ *   - elsewhere (hareandgrouse.com, Vercel previews): PRODUCTION_API below, https://backend.hareandgrouse.com
  *   - window.HG_API_URL, if a page sets it before this file, overrides both.
  *
  * If the backend can't be reached, the last catalogue this browser loaded is used, and failing
@@ -16,7 +16,7 @@
 (function () {
   const HG = (window.HG = window.HG || {});
 
-  const PRODUCTION_API = ""; // e.g. "https://api.hareandgrouse.com"
+  const PRODUCTION_API = "https://backend.hareandgrouse.com"; // the live Laravel backend
   const LOCAL_API = "http://api-handg.test";
   const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.hostname.endsWith(".test"); // .test: Laragon
   // On this computer, localStorage "hg_api_url" can point the site at another backend for testing.
