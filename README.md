@@ -62,6 +62,11 @@ python3 -m http.server 8000
 ```
 Then open http://localhost:8000.
 
+## Page addresses
+On the live site, pages have clean addresses with no `.html`: `/events`, `/shop?cat=art`, `/product?id=…`. `vercel.json` turns on `cleanUrls`, so Vercel serves `events.html` at `/events` and sends any old `.html` link (QR codes, shared links) to the clean address. It also removes trailing slashes (`/events/` goes to `/events`), because the pages use relative asset paths.
+
+Links inside the code still end in `.html`. That way they also work on simple local servers like the one above, which don't know about clean addresses. On the live site, Vercel redirects them to the clean form.
+
 ## Making changes safely
 hareandgrouse.com is live, so changes are reviewed before they reach it.
 
