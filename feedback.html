@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Share Your Feedback | Hare &amp; Grouse</title>
+  <meta name="description" content="Were you at A Night in 1960? Tell Hare & Grouse what you loved and what we can do better. It takes about two minutes.">
+  <meta name="theme-color" content="#031706">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="event-hero fb-hero" style="padding:0">
+      <img class="band-mono" src="assets/img/monogram-white.png" alt="">
+      <div class="wrap">
+        <figure class="poster" style="margin:0"><img id="fbPoster" src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960"></figure>
+        <div>
+          <span class="eyebrow">Guest Feedback</span>
+          <h1 id="fbTitle">How was your Night in 1960?</h1>
+          <p id="fbWhen">19 – 22 December 2026 · Hare &amp; Grouse, Abuja</p>
+          <p class="about">Thank you for stepping back into 1960 with us. Tell us what you loved and what we can do better. It takes about two minutes, and every response is read by the team.</p>
+          <div class="actions-row" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:26px">
+            <a class="btn btn-gold" href="#feedback">Share Your Thoughts</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cream" id="feedback">
+      <div class="wrap form-wrap">
+        <div class="form-aside">
+          <span class="eyebrow">Your Feedback</span>
+          <h2>Help us plan the next night</h2>
+          <p>Only the overall rating is required. Answer as much or as little of the rest as you like.</p>
+          <p>Your name and email are optional. Leave them blank to stay anonymous.</p>
+          <p class="small muted">We use your answers to improve our events. We won't share them, and we'll only contact you if you ask us to.</p>
+        </div>
+
+        <form class="hg-form" id="fbForm" novalidate>
+          <fieldset>
+            <legend>Your night</legend>
+            <div class="fields">
+              <div class="field full" id="nightsField"><span>Which night did you come?</span>
+                <div class="chips" id="fbNights"></div></div>
+              <div class="field full"><span>Your ticket</span>
+                <div class="chips">
+                  <label><input type="radio" name="ticket" value="Regular"><span>Regular</span></label>
+                  <label><input type="radio" name="ticket" value="VIP"><span>VIP</span></label>
+                  <label><input type="radio" name="ticket" value="Guest"><span>Guest of the gallery</span></label>
+                </div></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Your rating</legend>
+            <div class="fields">
+              <div class="field full rate-main"><span>Overall, how was your night? <em>*</em></span>
+                <div class="stars stars-lg" data-name="overall" data-required></div>
+                <span class="rate-word" id="overallWord" aria-live="polite"></span></div>
+              <div class="field full"><span>Rate the details <small class="muted">(optional)</small></span>
+                <div class="rate-list" id="rateList"></div></div>
+              <div class="field full"><span>How likely are you to recommend our events to a friend?</span>
+                <div class="scale" id="fbScale"></div>
+                <div class="scale-ends"><small>Not likely</small><small>Very likely</small></div></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Tell us more</legend>
+            <div class="fields">
+              <label class="field full"><span>What was the best part of your night?</span>
+                <textarea name="best" maxlength="1500" placeholder="A song, a painting, a conversation, a look…"></textarea></label>
+              <label class="field full"><span>What could we do better?</span>
+                <textarea name="improve" maxlength="1500" placeholder="Anything at all: entry, seating, sound, food, timing."></textarea></label>
+              <div class="field full"><span>Did you dress the part?</span>
+                <div class="chips">
+                  <label><input type="radio" name="dressed" value="Full 1960 look"><span>Full 1960 look</span></label>
+                  <label><input type="radio" name="dressed" value="A touch of 1960"><span>A touch of 1960</span></label>
+                  <label><input type="radio" name="dressed" value="Not this time"><span>Not this time</span></label>
+                </div></div>
+              <label class="field full"><span>Did a work of art catch your eye?</span>
+                <input name="artwork" maxlength="200" placeholder="The title, the artist, or just describe it"></label>
+              <label class="check field full"><input type="checkbox" name="artEnquiry" id="artEnquiry"><span>I'd like a specialist to contact me about this work. <small class="muted">(Please add your email below.)</small></span></label>
+              <label class="field"><span>How did you hear about the event?</span>
+                <select name="heardFrom"><option value="">Choose one</option><option>Instagram</option><option>A friend or family member</option><option>WhatsApp</option><option>Email from Hare &amp; Grouse</option><option>Walked past the gallery</option><option>Other</option></select></label>
+              <div class="field"><span>Would you come to our next event?</span>
+                <div class="chips">
+                  <label><input type="radio" name="again" value="Yes"><span>Yes</span></label>
+                  <label><input type="radio" name="again" value="Maybe"><span>Maybe</span></label>
+                  <label><input type="radio" name="again" value="No"><span>No</span></label>
+                </div></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Share your photos</legend>
+            <div class="fields">
+              <div class="field full"><span>Photos from the night <small class="muted">(optional)</small></span>
+                <label class="drop" for="fbImages"><strong>Add photos</strong><span class="small muted">Up to 5 images, up to 10 MB each</span><input id="fbImages" type="file" accept="image/*" multiple></label>
+                <div class="thumbs" id="fbThumbs"></div></div>
+              <label class="field"><span>Your Instagram, for credit</span><input name="instagram" placeholder="@yourhandle" autocapitalize="off"></label>
+              <label class="check field full"><input type="checkbox" name="photoConsent"><span>Hare &amp; Grouse may share my photos on its website and Instagram, crediting me.</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>About you <small class="muted">(optional)</small></legend>
+            <div class="fields">
+              <label class="field"><span>Name</span><input name="name" autocomplete="name"></label>
+              <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email"></label>
+              <label class="check field full"><input type="checkbox" name="updates" id="fbUpdates"><span>Tell me about future events and exhibitions.</span></label>
+            </div>
+          </fieldset>
+
+          <p class="form-error" id="fbErr"></p>
+          <button class="btn btn-dark" type="submit">Send Feedback</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/events-data.js"></script>
+  <script src="assets/js/backend.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    // Feedback for an event. feedback.html?e=<event id> picks the event; without it, the event
+    // that is on now or ended most recently, falling back to A Night in 1960.
+    document.addEventListener("hg:ready", async () => {
+      const $ = (id) => document.getElementById(id);
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const DEFAULT_EVENT = "a-night-in-1960";
+      const started = (e) => e.days && e.days.length && Date.now() >= HG.eventStart(e.days[0], e.startTime).getTime();
+
+      // ---------- which event ----------
+      const want = new URLSearchParams(location.search).get("e");
+      const known = (HG.events || []).filter((e) => e.days && e.days.length);
+      let ev = want ? known.find((e) => e.id === want)
+        : known.filter(started).sort((a, b) => b.days[0].localeCompare(a.days[0]))[0] || known.find((e) => e.id === DEFAULT_EVENT);
+      if (!ev && HG.backend && HG.backend.url) {
+        ev = await HG.http("/api/v2/hg/events/" + encodeURIComponent(want || DEFAULT_EVENT), { auth: false }).then((r) => r.event).catch(() => null);
+      }
+
+      if (ev) {
+        const n = ev.days.length;
+        const range = n === 1 ? HG.dayLabel(ev.days[0], { day: "numeric", month: "long", year: "numeric" })
+          : `${HG.dayLabel(ev.days[0], { day: "numeric" })} – ${HG.dayLabel(ev.days[n - 1], { day: "numeric", month: "long", year: "numeric" })}`;
+        const title = /^a night in /i.test(ev.title) ? `How was your ${ev.title.replace(/^a /i, "")}?` : `How was ${ev.title}?`;
+        $("fbTitle").textContent = title;
+        document.title = `Feedback: ${ev.title} | Hare & Grouse`;
+        $("fbWhen").textContent = `${range} · ${ev.venue || "Hare & Grouse"}, Abuja`;
+        if (ev.poster) { $("fbPoster").src = HG.img(ev.poster); $("fbPoster").alt = `Poster: ${ev.presenter ? ev.presenter + " " : ""}${ev.title}`; }
+        if (n > 1) {
+          $("nightsField").querySelector("span").textContent = "Which night or nights did you come?";
+          $("fbNights").innerHTML = ev.days.map((d) => `<label><input type="checkbox" name="nights[]" value="${d}"><span>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}</span></label>`).join("");
+        } else $("nightsField").remove();
+        // The 1960 dress question only fits a themed night.
+        if (!/19\d\d/.test(ev.title)) document.querySelector('[name="dressed"]').closest(".field").remove();
+      } else {
+        // No event found: keep a general feedback form.
+        $("fbTitle").textContent = "How was your evening?";
+        $("fbWhen").textContent = "Hare & Grouse, Abuja";
+        $("nightsField").remove();
+        document.querySelector('[name="dressed"]').closest(".field").remove();
+      }
+
+      // ---------- ratings ----------
+      const words = ["", "Disappointing", "Not great", "Good", "Great", "Unforgettable"];
+      const aspects = [["music", "Music and performances"], ["art", "The art on show"], ["food", "Food and drinks"],
+        ["atmosphere", "Atmosphere and styling"], ["entry", "Tickets and entry"], ["team", "Our team and hospitality"], ["value", "Value for money"]];
+      const stars = (name, label, required) => [1, 2, 3, 4, 5].map((v) =>
+        `<label><input type="radio" name="${name}" value="${v}" ${required ? "required" : ""}><span aria-hidden="true">★</span><span class="sr">${v} of 5${label ? " for " + label : ""}</span></label>`).join("");
+      document.querySelector('.stars[data-name="overall"]').innerHTML = stars("overall", "", true);
+      $("rateList").innerHTML = aspects.map(([k, l]) => `<div class="rate-row"><span>${l}</span><div class="stars" data-name="r_${k}">${stars("r_" + k, l, false)}</div></div>`).join("");
+      $("fbScale").innerHTML = Array.from({ length: 11 }, (_, i) =>
+        `<label><input type="radio" name="recommend" value="${i}"><span>${i}</span></label>`).join("");
+
+      // Light up the stars up to the one chosen (and preview on hover).
+      const paint = (group, upTo) => group.querySelectorAll("label").forEach((l, i) => l.classList.toggle("on", i < upTo));
+      document.querySelectorAll(".stars").forEach((g) => {
+        const chosen = () => +((g.querySelector("input:checked") || {}).value || 0);
+        g.addEventListener("change", () => {
+          paint(g, chosen());
+          if (g.dataset.name === "overall") $("overallWord").textContent = words[chosen()];
+        });
+        g.addEventListener("mouseover", (e) => { const l = e.target.closest("label"); if (l) paint(g, [...g.children].indexOf(l) + 1); });
+        g.addEventListener("mouseleave", () => paint(g, chosen()));
+      });
+
+      const images = HG.imagePicker($("fbImages"), $("fbThumbs"), { max: 5 });
+
+      // ---------- send ----------
+      $("fbForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target, err = $("fbErr");
+        err.textContent = "";
+        if (!HG.validate(form)) { err.textContent = "Please choose an overall rating (1 to 5 stars)."; return; }
+        const data = HG.formData(form);
+        const emailField = form.email.closest(".field");
+        if ((data.artEnquiry || data.updates) && !String(data.email || "").trim()) {
+          emailField.classList.add("invalid"); form.email.focus();
+          err.textContent = "Please add your email so we can get back to you."; return;
+        }
+        const ratings = {};
+        aspects.forEach(([k]) => { if (data["r_" + k]) ratings[k] = +data["r_" + k]; delete data["r_" + k]; });
+        const btn = form.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = "Sending…";
+        try {
+          const res = await HG.api.submit("event_feedback", {
+            ...data,
+            event: ev ? ev.id : "", eventTitle: ev ? ev.title : "",
+            nights: data.nights || [],
+            overall: +data.overall,
+            ratings,
+            recommend: data.recommend === undefined ? null : +data.recommend,
+            artEnquiry: !!data.artEnquiry, photoConsent: !!data.photoConsent, updates: !!data.updates,
+            images: images()
+          });
+          const first = String(data.name || "").trim().split(" ")[0];
+          form.innerHTML = `<div class="form-done"><div class="seal">✓</div>
+            <h3>Thank you${first ? ", " + esc(first) : ""}</h3>
+            <p>Your feedback has reached the Hare &amp; Grouse team.${data.artEnquiry ? ` A specialist will email you at ${esc(data.email)} about the work you saw.` : ""} We hope to see you at the next one.</p>
+            ${res && res.ref ? `<p>Your reference: <span class="ref">${esc(res.ref)}</span></p>` : ""}
+            <div class="actions-row" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:22px">
+              <a class="btn btn-dark" href="events.html">Upcoming Events</a>
+              <a class="btn btn-outline" href="https://www.instagram.com/hareandgrouse/" target="_blank" rel="noopener">Follow @hareandgrouse</a></div>
+            ${res && res.local ? `<p class="small muted" style="margin-top:18px">Test mode: this site is not yet connected to the gallery's system, so this was saved in your browser only.</p>` : ""}</div>`;
+          form.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (x) {
+          err.textContent = x.message || "Something went wrong. Please try again.";
+          btn.disabled = false; btn.textContent = "Send Feedback";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

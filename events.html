@@ -19,7 +19,7 @@
   <div id="hg-header"></div>
 
   <main>
-    <section class="event-hero" id="evHero" style="padding:0">
+    <section class="event-hero ev-page-hero" id="evHero" style="padding:0">
       <img class="band-mono" src="assets/img/monogram-white.png" alt="">
       <div class="wrap">
         <figure class="poster" style="margin:0"><img id="poster" src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960"></figure>
@@ -29,12 +29,11 @@
           <p id="evPresenter">Hare and Grouse presents</p>
           <p class="about" id="evSummary"></p>
           <div class="event-facts" id="evFacts"></div>
-          <div id="evClock"></div>
-          <div class="actions-row" style="display:flex;flex-wrap:wrap;gap:12px">
-            <a class="btn btn-gold" href="#tickets">Buy Tickets</a>
-            <a class="btn btn-ghost" id="mapLink" target="_blank" rel="noopener">Get Directions</a>
-            <button class="btn btn-ghost" id="calBtn" type="button">Add to Calendar</button>
+          <div class="ev-buy" id="evBuy">
+            <div class="ev-from" id="evFrom"></div>
+            <a class="btn btn-gold" href="#tickets" id="heroBuy">Buy Tickets</a>
           </div>
+          <div id="evClock"></div>
         </div>
       </div>
     </section>
@@ -44,13 +43,6 @@
         <div class="sec-head"><div><span class="eyebrow">Events &amp; Tickets</span><h2>Upcoming at the gallery</h2>
           <p>Choose an event for details and tickets.</p></div></div>
         <div class="ev-list" id="evList"></div>
-      </div>
-    </section>
-
-    <section id="evAbout" hidden>
-      <div class="wrap">
-        <div class="sec-head"><div><span class="eyebrow">About</span><h2>The event</h2></div></div>
-        <div class="ev-about" id="evDesc"></div>
       </div>
     </section>
 
@@ -70,10 +62,21 @@
       </div>
     </section>
 
+    <section id="evAbout" class="ev-about-sec" hidden>
+      <div class="wrap">
+        <div class="sec-head"><div><span class="eyebrow">About</span><h2>The event</h2></div></div>
+        <div class="ev-about" id="evDesc"></div>
+      </div>
+    </section>
+
     <section id="evKnow">
       <div class="wrap">
         <div class="sec-head"><div><span class="eyebrow">Good to Know</span><h2>Before you come</h2></div></div>
         <div class="good-to-know" id="goodToKnow"></div>
+        <div class="actions-row" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:32px">
+          <a class="btn btn-outline" id="mapLink" target="_blank" rel="noopener">Get Directions</a>
+          <button class="btn btn-outline" id="calBtn" type="button">Add to Calendar</button>
+        </div>
       </div>
     </section>
 
@@ -92,6 +95,11 @@
       </div>
     </section>
   </main>
+
+  <div class="buy-bar" id="buyBar" hidden>
+    <div class="bb-text"><strong id="bbMain"></strong><small id="bbSub"></small></div>
+    <a class="btn btn-gold" id="bbBtn" href="#tickets">Buy Tickets</a>
+  </div>
 
   <div id="hg-footer"></div>
 
@@ -130,9 +138,10 @@
         $("evTitle").textContent = "No events right now";
         $("evPresenter").textContent = "";
         $("evSummary").textContent = "Follow us on Instagram to hear about the next one first.";
+        $("evSummary").style.display = "block";
         ["tickets", "evKnow"].forEach((id) => ($(id).hidden = true));
         document.querySelector("#evHero .poster").hidden = true;
-        document.querySelector("#evHero .actions-row").hidden = true;
+        $("evBuy").hidden = true;
         return;
       }
       if (!want && upcoming.length > 1) {
@@ -158,7 +167,20 @@
       $("poster").src = poster(ev);
       $("poster").alt = `Poster: ${ev.presenter ? ev.presenter + " " : ""}${ev.title}`;
       document.querySelector("#evHero .eyebrow").textContent = ev.status === "published" ? "Upcoming Event" : ev.status === "cancelled" ? "Cancelled" : "Past Event";
-      if (ev.description) { $("evDesc").textContent = ev.description; $("evAbout").hidden = false; }
+      if (ev.description) {
+        // First paragraph shows; the rest opens with "Read more" so the page stays short.
+        const paras = ev.description.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+        const para = (x) => `<p>${esc(x)}</p>`;
+        $("evDesc").innerHTML = para(paras[0]) + (paras.length > 1
+          ? `<div class="ev-more" id="evMore" hidden>${paras.slice(1).map(para).join("")}</div>
+             <button class="text-link ev-more-btn" type="button" aria-expanded="false" aria-controls="evMore">Read more</button>` : "");
+        const mb = $("evDesc").querySelector(".ev-more-btn");
+        if (mb) mb.addEventListener("click", () => {
+          const open = $("evMore").hidden; $("evMore").hidden = !open;
+          mb.setAttribute("aria-expanded", open); mb.textContent = open ? "Show less" : "Read more";
+        });
+        $("evAbout").hidden = false;
+      }
 
       const first = HG.eventStart(ev.days[0], ev.startTime);
       const lastNightEnd = HG.eventStart(ev.days[n - 1], "23:59");
@@ -168,9 +190,13 @@
       $("evFacts").innerHTML = `
         <div><small>Dates</small><strong>${esc(range(ev))}</strong></div>
         <div><small>Time</small><strong>From ${time(ev.startTime)}${n > 1 ? " each night" : ""}</strong></div>
-        ${prices.length ? `<div><small>Tickets from</small><strong>${HG.naira(Math.min(...prices))}</strong></div>` : ""}
         <div style="grid-column:1/-1"><small>Venue</small><strong>${esc([ev.venue, ev.address].filter(Boolean).join(", "))}</strong></div>`;
       $("mapLink").href = mapUrl;
+      const fromPrice = prices.length ? Math.min(...prices) : 0;
+      const fromTax = fromPrice ? (ev.tickets.find((t) => t.price === fromPrice) || {}).tax : 0;
+      const onSale = ev.status === "published" && ev.tickets.some((t) => t.on_sale !== false) && Date.now() <= lastNightEnd.getTime();
+      $("evFrom").innerHTML = fromPrice ? `<small>Tickets from</small><strong>${HG.naira(fromPrice)}</strong>${fromTax ? `<span>+ VAT</span>` : ""}` : "";
+      if (!onSale) $("heroBuy").remove();
 
       const clock = () => {
         const now = Date.now();
@@ -185,10 +211,15 @@
         } else if (now <= lastNightEnd && ev.status === "published") {
           $("evClock").innerHTML = `<span class="event-status"><span class="live-dot"></span> Happening now · doors from ${time(ev.startTime)}</span>`;
         } else {
-          $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming.</span>`;
+          $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming. <a class="link" href="feedback.html?e=${encodeURIComponent(ev.id)}" style="color:var(--gold)">Tell us how it went</a></span>`;
         }
       };
       clock(); setInterval(clock, 1000);
+
+      // Once the first night has started, guests can share feedback.
+      if (Date.now() >= first.getTime() && ev.status !== "cancelled")
+        $("evBuy").insertAdjacentHTML("beforeend",
+          `<a class="btn btn-gold" href="feedback.html?e=${encodeURIComponent(ev.id)}">Share Feedback</a>`);
 
       $("calBtn").addEventListener("click", () => {
         const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -245,7 +276,7 @@
       const subtotal = () => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
       const taxTotal = () => lines.reduce((s, l) => s + l.qty * (l.unitTax || 0), 0);
       const total = () => subtotal() + taxTotal();
-      const drawOrder = () => {
+      let drawOrder = () => {
         const tot = total(), tax = taxTotal();
         $("orderBody").innerHTML = (lines.length ? `<div class="order-lines">${lines.map((l, i) => `
             <div class="order-line"><span>${l.qty} × ${esc(l.name)}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
@@ -287,7 +318,6 @@
           else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price, unitTax: t.tax || 0 });
           drawOrder();
           HG.toast(`${qty[t.id]} × ${t.name} added`);
-          if (window.innerWidth <= 1100) $("order").scrollIntoView({ behavior: "smooth", block: "start" });
         }
       });
       $("orderBody").addEventListener("click", (e) => {
@@ -341,6 +371,45 @@
         }
       }
       drawOrder();
+
+      // ---------- sticky buy / checkout bar ----------
+      // Before anything is chosen it offers "Buy Tickets" whenever the passes are out of view.
+      // Once passes are in the order it offers "Checkout" until the order form is on screen.
+      const seen = { hero: false, tickets: false, order: false };
+      const bar = $("buyBar");
+      const drawBar = () => {
+        const count = lines.reduce((s, l) => s + l.qty, 0);
+        let show;
+        if (count) {
+          $("bbMain").textContent = HG.naira(total());
+          $("bbSub").textContent = `${count} ticket${count > 1 ? "s" : ""}${taxTotal() ? " · incl. VAT" : ""}`;
+          $("bbBtn").textContent = "Checkout"; $("bbBtn").href = "#order";
+          show = !seen.order;
+        } else {
+          $("bbMain").textContent = ev.title;
+          $("bbSub").textContent = fromPrice ? `Tickets from ${HG.naira(fromPrice)}` : "";
+          $("bbBtn").textContent = "Buy Tickets"; $("bbBtn").href = "#tickets";
+          show = !seen.hero && !seen.tickets;
+        }
+        show = show && onSale;
+        bar.hidden = !show;
+        document.body.classList.toggle("has-buybar", show);
+      };
+      if (onSale && "IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((en) => { seen[en.target.dataset.watch] = en.isIntersecting; });
+          drawBar();
+        });
+        [["hero", $("heroBuy")], ["tickets", $("ticketList")], ["order", $("orderBody")]].forEach(([k, el]) => { if (el) { el.dataset.watch = k; io.observe(el); } });
+        const redraw = drawOrder;
+        drawOrder = () => { redraw(); drawBar(); };
+        $("bbBtn").addEventListener("click", (e) => {
+          e.preventDefault();
+          const target = lines.length ? $("order") : $("tickets");
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (lines.length) setTimeout(() => { const f = $("buyerForm"); const first = f && [...f.querySelectorAll("input,select")].find((i) => !i.value); if (first) first.focus({ preventScroll: true }); }, 450);
+        });
+      }
 
       const info = ev.info || [
         { title: "Dress the part", text: "Come dressed for 1960: agbada, iro and buba, gele, sharp suits and vintage prints." },
