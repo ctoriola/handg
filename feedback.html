@@ -139,7 +139,8 @@
     // FEEDBACK_SHEET_URL: the Google Apps Script web app that writes each response to the
     // gallery's Google Sheet (setup: docs/feedback/). When it is set, feedback goes there and
     // nowhere else. When it is empty, feedback goes through the gallery backend (HG.api).
-    const FEEDBACK_SHEET_URL = window.HG_FEEDBACK_URL || "";
+    const FEEDBACK_SHEET_URL = window.HG_FEEDBACK_URL ||
+      "https://script.google.com/macros/s/AKfycbxmLkBXzyKzF2us31jJLj4wlX0WhLyieMBdCB3VgYODw3IP0Ymh8SZ0nlomSW_ZUAwf/exec";
 
     // Feedback for an event. feedback.html?e=<event id> picks the event; without it, the event
     // that is on now or ended most recently, falling back to A Night in 1960.
