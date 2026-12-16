@@ -141,8 +141,9 @@
   /* ---------------- registration & watchlist ---------------- */
   A.reg = () => (A.me && A.me.paddle ? A.me : null);
   const signIn = () => {
-    const here = location.pathname.split("/").pop() + location.search;
-    location.href = "account.html?next=" + encodeURIComponent(here || "auctions.html");
+    // The live site serves clean URLs ("/lot?sale=…"), but account.html only accepts "name.html" pages.
+    const page = (location.pathname.split("/").pop() || "auctions").replace(/\.html$/, "");
+    location.href = "account.html?next=" + encodeURIComponent(page + ".html" + location.search);
   };
   A.watching = (sale, lot) => !!lot.watching;
   A.toggleWatch = async (sale, lot) => {
