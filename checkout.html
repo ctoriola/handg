@@ -58,7 +58,7 @@
             <fieldset>
               <legend>Your details</legend>
               ${me ? `<p class="small muted" style="margin-bottom:14px">Signed in as ${me.email}. <a class="link" href="#" id="signOut">Not you?</a></p>`
-                   : `<p class="small muted" style="margin-bottom:14px">Already have an account? <a class="link" href="account.html?next=checkout.html">Sign in</a>. Otherwise we'll create one for you and email your password, so you can follow your order.</p>`}
+                   : `<p class="small muted" style="margin-bottom:14px">Already have an account? <a class="link" href="account.html?next=checkout.html">Sign in</a>. Otherwise we'll create one for you, so you can follow your order, and email you a link to set your password.</p>`}
               <div class="fields">
                 <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name" value="${me ? me.name : ""}"></label>
                 <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email" value="${me ? me.email : ""}" ${me ? "readonly" : ""}></label>

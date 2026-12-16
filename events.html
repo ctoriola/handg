@@ -223,7 +223,7 @@
           <div><span class="tag">${esc(t.tier || "Ticket")} · ${t.days > 1 ? allLabel : "1 night"}</span><h3>${esc(t.name)}</h3>${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}
             ${(t.perks || []).length ? `<ul>${t.perks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
             ${t.closed_reason && !/sold out/i.test(t.closed_reason) && soldOut ? `<p class="muted small">${esc(t.closed_reason)}</p>` : ""}</div>
-          <div class="price"><strong>${HG.naira(t.price)}</strong><small>per person${HG.nairaAlt(t.price) ? " · " + HG.nairaAlt(t.price) : ""}</small>
+          <div class="price"><strong>${HG.naira(t.price)}</strong><small>per person${t.tax ? ` + ${HG.naira(t.tax)} VAT` : ""}${HG.nairaAlt(t.price) ? " · " + HG.nairaAlt(t.price) : ""}</small>
             ${saving > 0 ? `<span class="save">Save ${HG.naira(saving)} compared with ${t.days} day passes</span>` : ""}
             ${!soldOut && t.left !== undefined && t.left <= 20 ? `<span class="save">Only ${t.left} left</span>` : ""}</div>
           <div class="buy">
@@ -241,14 +241,19 @@
       });
 
       let lines = [];
-      const total = () => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+      // Tax (VAT) is added on top of the ticket price, as checkout charges it.
+      const subtotal = () => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+      const taxTotal = () => lines.reduce((s, l) => s + l.qty * (l.unitTax || 0), 0);
+      const total = () => subtotal() + taxTotal();
       const drawOrder = () => {
-        const tot = total();
+        const tot = total(), tax = taxTotal();
         $("orderBody").innerHTML = (lines.length ? `<div class="order-lines">${lines.map((l, i) => `
             <div class="order-line"><span>${l.qty} × ${esc(l.name)}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
               <small>${l.day ? HG.dayLabel(l.day, { weekday: "long", day: "numeric", month: "long" }) : `${esc(range(ev))}, ${allLabel.toLowerCase()}`}</small>
               <button type="button" data-remove-line="${i}">Remove</button></div>`).join("")}</div>`
             : `<p class="order-empty">Choose a pass and press Add to Order.</p>`) + `
+          ${tax ? `<div class="order-line order-tax"><span>Subtotal</span><strong>${HG.naira(subtotal())}</strong></div>
+            <div class="order-line order-tax"><span>VAT</span><strong>${HG.naira(tax)}</strong></div>` : ""}
           <div class="order-total"><span>Total</span><div><strong>${HG.naira(tot)}</strong>${tot && HG.nairaAlt(tot) ? `<small>${HG.nairaAlt(tot)}</small>` : ""}</div></div>
           <form id="buyerForm" novalidate>
             <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name"></label>
@@ -279,7 +284,7 @@
           const day = t.days === 1 ? $("day-" + t.id).value : null;
           const same = lines.find((l) => l.ticket === t.id && l.day === day);
           if (same) same.qty = Math.min(maxFor(t), same.qty + qty[t.id]);
-          else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price });
+          else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price, unitTax: t.tax || 0 });
           drawOrder();
           HG.toast(`${qty[t.id]} × ${t.name} added`);
           if (window.innerWidth <= 1100) $("order").scrollIntoView({ behavior: "smooth", block: "start" });
