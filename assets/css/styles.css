@@ -993,3 +993,5 @@ body.has-buybar .toast { bottom: 92px; }
   .buy-bar .btn { padding: 0 20px; }
   .ev-page-hero .wrap { grid-template-columns: 1fr 96px; }
 }
+/* spam trap on forms: hidden from people, filled in by bots */
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
