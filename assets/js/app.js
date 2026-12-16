@@ -224,7 +224,7 @@
         </div>
         <div class="foot-cols">
           <div><h4>Shop</h4><ul>${HG.categories.map((c) => `<li><a href="shop.html?cat=${c.slug}">${c.name}</a></li>`).join("")}</ul></div>
-          <div><h4>The Gallery</h4><ul><li><a href="events.html">Events &amp; Tickets</a></li><li><a href="curating.html">Curating Your Space</a></li><li><a href="for-artists.html">For Artists</a></li><li><a href="index.html#artists">Our Artists</a></li><li><a href="index.html#journal">The Journal</a></li><li><a href="index.html#visit">Visit &amp; Contact</a></li></ul></div>
+          <div><h4>The Gallery</h4><ul><li><a href="events.html">Events &amp; Tickets</a></li><li><a href="curating.html">Curating Your Space</a></li><li><a href="for-artists.html">For Artists</a></li><li><a href="index.html#artists">Our Artists</a></li><li><a href="index.html#journal">The Journal</a></li><li><a href="feedback.html">Share Feedback</a></li><li><a href="index.html#visit">Visit &amp; Contact</a></li></ul></div>
           <div><h4>Customer Care</h4><ul><li><a href="#">Help Centre</a></li><li><a href="#">Conditions of Sale</a></li><li><a href="#">Shipping &amp; Returns</a></li><li><a href="#">Track an Order</a></li><li><a href="#">Make an Enquiry</a></li></ul></div>
           <div><h4>Auctions</h4><ul><li><a href="auctions.html">Live Auctions</a></li><li><a href="auctions.html#results">Past Results</a></li><li><a href="auctions.html#how">How to Bid</a></li><li><a href="index.html#consign">Consign</a></li></ul></div>
         </div>

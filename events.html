@@ -185,10 +185,15 @@
         } else if (now <= lastNightEnd && ev.status === "published") {
           $("evClock").innerHTML = `<span class="event-status"><span class="live-dot"></span> Happening now · doors from ${time(ev.startTime)}</span>`;
         } else {
-          $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming.</span>`;
+          $("evClock").innerHTML = `<span class="event-status">This event has ended. Thank you for coming. <a class="link" href="feedback.html?e=${encodeURIComponent(ev.id)}" style="color:var(--gold)">Tell us how it went</a></span>`;
         }
       };
       clock(); setInterval(clock, 1000);
+
+      // Once the first night has started, guests can share feedback.
+      if (Date.now() >= first.getTime() && ev.status !== "cancelled")
+        document.querySelector("#evHero .actions-row").insertAdjacentHTML("beforeend",
+          `<a class="btn btn-gold" href="feedback.html?e=${encodeURIComponent(ev.id)}">Share Feedback</a>`);
 
       $("calBtn").addEventListener("click", () => {
         const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");

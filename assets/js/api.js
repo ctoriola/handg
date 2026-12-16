@@ -12,13 +12,19 @@
  *                         timeline, styles[], message, images: File[], consent }
  *   ticket_order        { event, items: [{ ticket, name, day, qty, unitPrice, total }],
  *                         total, currency: "NGN", buyer: { name, email, phone }, consent }
+ *   event_feedback      { event, eventTitle, nights[], ticket, overall (1-5),
+ *                         ratings: { music, art, food, atmosphere, entry, team, value } (1-5, only those rated),
+ *                         recommend (0-10 or null), best, improve, dressed, artwork, artEnquiry,
+ *                         heardFrom, again, instagram, photoConsent, name, email, updates, images: File[] }
+ *                         Only "overall" is required; name and email are optional (anonymous feedback).
+ *                         artEnquiry: true means a specialist should email them about "artwork".
  *
  * Until a backend is connected, submissions are kept only in this browser (localStorage
  * key "hg_submissions") so the forms can be tested end to end. Nothing is sent anywhere.
  */
 (function () {
   const HG = (window.HG = window.HG || {});
-  const PREFIX = { artist_application: "ART", curation_enquiry: "CUR", ticket_order: "TIX" };
+  const PREFIX = { artist_application: "ART", curation_enquiry: "CUR", ticket_order: "TIX", event_feedback: "FBK" };
   const makeRef = (type) => "HG-" + (PREFIX[type] || "REQ") + "-" + Date.now().toString(36).toUpperCase().slice(-6);
 
   // Files can't be stored locally; keep their names and sizes for testing.
