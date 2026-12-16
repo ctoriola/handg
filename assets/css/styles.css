@@ -933,3 +933,63 @@ section { padding: 72px 0; }
   .fb-hero .wrap { gap: 24px; padding-top: 28px; padding-bottom: 40px; }
   .fb-hero .poster { max-width: 150px; margin: 0; }
 }
+
+/* =========================================================
+   Events page: get to tickets fast
+   ========================================================= */
+.ev-page-hero .wrap { grid-template-columns: minmax(240px, 340px) 1fr; gap: 56px; padding-top: 40px; padding-bottom: 44px; }
+.ev-page-hero h1 { font-size: clamp(44px, 5.2vw, 76px); }
+.ev-page-hero .about { max-width: 600px; }
+.ev-page-hero .event-facts { margin: 22px 0; padding: 16px 0; }
+.ev-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-bottom: 22px; }
+.ev-from small { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.ev-from strong { font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 1.05; }
+.ev-from span { font-size: 13px; color: #b9c4bb; margin-left: 6px; }
+.ev-buy .btn { height: 52px; padding: 0 34px; }
+.ev-page-hero .countdown { margin-bottom: 0; }
+.ev-page-hero .countdown div { min-width: 62px; padding: 8px 6px; }
+.ev-page-hero .countdown b { font-size: 28px; }
+#tickets { padding-top: 56px; }
+.ev-about-sec .ev-about { white-space: normal; }
+.ev-about p + p, .ev-about .ev-more p { margin-top: 14px; }
+.ev-more-btn { margin-top: 14px; font-size: 14px; }
+.ev-more-btn:hover { color: var(--gold-deep); }
+
+.buy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: var(--green); color: #fff; padding: 12px max(16px, calc((100vw - 1240px) / 2)); border-top: 2px solid var(--gold); box-shadow: 0 -10px 30px rgba(0,0,0,.2); }
+.buy-bar[hidden] { display: none; }
+.buy-bar .bb-text { min-width: 0; }
+.buy-bar strong { display: block; font-family: var(--serif); font-size: 22px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buy-bar small { color: #c9d1c9; font-size: 13px; }
+.buy-bar .btn { height: 46px; padding: 0 28px; flex: none; }
+body.has-buybar { padding-bottom: 72px; }
+body.has-buybar .toast { bottom: 92px; }
+#tickets, #order { scroll-margin-top: 150px; }
+
+@media (max-width: 900px) {
+  /* Poster sits beside the title so the price and Buy Tickets fit on the first screen. */
+  .ev-page-hero .wrap { grid-template-columns: 1fr 112px; gap: 0 18px; padding-top: 24px; padding-bottom: 32px; align-items: start; }
+  .ev-page-hero .wrap > div { display: contents; }
+  .ev-page-hero .poster { grid-column: 2; grid-row: 1 / span 3; max-width: none; margin: 4px 0 0; box-shadow: 0 12px 24px rgba(0,0,0,.4); }
+  .ev-page-hero .wrap > div > * { grid-column: 1 / -1; }
+  .ev-page-hero .wrap > div > .eyebrow, .ev-page-hero .wrap > div > h1, .ev-page-hero .wrap > div > #evPresenter { grid-column: 1; }
+  .ev-page-hero h1 { font-size: clamp(38px, 9vw, 56px); margin: 8px 0 6px; }
+  .ev-page-hero h1 + p { font-size: 18px; margin-bottom: 0; }
+  .ev-page-hero .about { display: none; }
+  .ev-page-hero .event-facts { grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 18px 0; }
+  .ev-page-hero .event-facts > div:last-child { grid-column: 1 / -1; }
+  .ev-buy { gap: 12px 18px; margin-bottom: 18px; }
+  .ev-buy .btn { flex: 1; min-width: 160px; }
+  .ev-page-hero .countdown div { flex: 1; min-width: 0; }
+  #tickets { padding-top: 40px; }
+  #tickets, #order { scroll-margin-top: 64px; }
+  /* keep the "added" message clear of the ticket buttons and the bar */
+  body.has-buybar .toast { bottom: auto; top: 72px; transform: translate(-50%, -12px); }
+  body.has-buybar .toast.on { transform: translate(-50%, 0); }
+}
+@media (max-width: 600px) {
+  .buy-bar { padding: 10px 16px; }
+  .buy-bar strong { font-size: 19px; }
+  .buy-bar .btn { padding: 0 20px; }
+  .ev-page-hero .wrap { grid-template-columns: 1fr 96px; }
+}
