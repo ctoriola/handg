@@ -95,7 +95,7 @@
           </form>
           <aside class="co-summary">
             <h3>Your order</h3>
-            ${items.map((p) => `<div class="bag-item"><img src="${HG.img(p.img)}" alt=""><div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p></div><strong>${HG.money(p.price, "NGN")}</strong></div>`).join("")}
+            ${items.map((p) => `<div class="bag-item"><img src="${HG.img(p.img, 256)}" alt=""><div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p></div><strong>${HG.money(p.price, "NGN")}</strong></div>`).join("")}
             <div class="sum" style="margin-top:18px"><span>Subtotal</span><strong>${HG.money(subtotal, "NGN")}</strong></div>
             <p class="muted small">Delivery is arranged by the gallery with insured fine-art couriers; any delivery charge set for a work is added to the total.${HG.currency !== "NGN" ? ` About ${HG.money(subtotal)}.` : ""} You pay in naira.</p>
           </aside>

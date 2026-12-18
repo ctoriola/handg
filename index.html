@@ -25,11 +25,11 @@
     <!-- Hero -->
     <section class="hero" aria-label="Featured" style="padding:0">
       <div class="slide on" data-eyebrow="Hare &amp; Grouse · Abuja" data-title="Creating pantomaths through arts." data-text="Paintings, vintage design and fine watches, chosen for people who want to know a little about everything beautiful." data-cta="Explore Art" data-href="shop.html?cat=art">
-        <img src="assets/photos/gallery-salon.jpg" alt="A gallery salon hung with framed paintings on deep red walls"></div>
+        <img src="assets/photos/gallery-salon.jpg" alt="A gallery salon hung with framed paintings on deep red walls" fetchpriority="high"></div>
       <div class="slide" data-eyebrow="Live Online Auction" data-title="Modern &amp; Contemporary Art" data-text="Eight lots, closing one by one. Register once, then bid from anywhere in the world." data-cta="Enter the Saleroom" data-href="sale.html?id=hg-2611">
-        <img src="assets/photos/gallery-auction.jpg" alt="A crowded saleroom during an auction"></div>
+        <img data-src="assets/photos/gallery-auction.jpg" alt="A crowded saleroom during an auction"></div>
       <div class="slide" data-eyebrow="The Experience" data-title="Visit the Gallery in Abuja." data-text="We are not just about the art, we are about you. Private viewings, music and conversation, by appointment." data-cta="Book a Viewing" data-href="#visit">
-        <img src="assets/photos/gallery-dark.jpg" alt="A long, softly lit gallery corridor hung with contemporary works"></div>
+        <img data-src="assets/photos/gallery-dark.jpg" alt="A long, softly lit gallery corridor hung with contemporary works"></div>
       <div class="hero-copy" id="heroCopy">
         <span class="eyebrow"></span>
         <h1></h1>
@@ -79,7 +79,7 @@
     <section class="band event-band" id="eventBand">
       <img class="band-mono" src="assets/img/monogram.png" alt="">
       <div class="wrap">
-        <a class="poster" href="events.html"><img src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960" loading="lazy"></a>
+        <a class="poster" href="events.html"><img alt="Event poster" loading="lazy"><!-- src is set once the event loads --></a>
         <div>
           <span class="eyebrow" id="evEyebrow">Upcoming Event</span>
           <h2 id="evTitle"></h2>
@@ -197,7 +197,9 @@
         $("evTitle").textContent = ev.title;
         $("evWhen").textContent = `${HG.dayLabel(first, { day: "numeric", month: "long" })} to ${HG.dayLabel(last, { day: "numeric", month: "long", year: "numeric" })} · from 5:00 pm · ${ev.venue}, Abuja`;
         $("evAbout").textContent = ev.summary;
-        if (ev.poster) document.querySelector("#eventBand .poster img").src = HG.img(ev.poster); // from Admin > Events
+        const img = document.querySelector("#eventBand .poster img");
+        img.src = ev.poster ? HG.img(ev.poster) : "assets/photos/event-night-in-1960.jpg"; // from Admin > Events
+        img.alt = `Poster: ${ev.presenter ? ev.presenter + " " : ""}${ev.title}`;
       }
 
       // rails
@@ -212,13 +214,13 @@
       if (family.length) $("artistGrid").innerHTML = family.map(a => {
         const ext = /^https?:/.test(a.href), ini = a.initials || a.name.split(" ").map(w => w[0]).join("").slice(0, 2);
         return `<a class="artist" href="${a.href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>
-          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
+          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img, 640)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
           <h3>${a.name}</h3><p>${a.role}</p></a>`;
       }).join("");
 
       // journal
       $("journalGrid").innerHTML = HG.articles.map(a => `
-        <a class="article" href="#"><div class="article-img"><img src="${HG.img(a.img)}" alt="" loading="lazy"></div>
+        <a class="article" href="#"><div class="article-img"><img src="${HG.img(a.img, 640)}" alt="" loading="lazy"></div>
         <span class="eyebrow">${a.tag}</span><h3>${a.title}</h3><p class="muted small">${a.read}</p></a>`).join("");
 
       document.querySelectorAll("[data-rail]").forEach(b => b.addEventListener("click", () => {
@@ -235,10 +237,15 @@
         copy.querySelector("p").textContent = s.dataset.text;
         const a = copy.querySelector("a"); a.textContent = s.dataset.cta; a.href = s.dataset.href;
       };
+      // Slides after the first load once the page has finished loading (or when shown), not straight away.
+      const load = s => { const im = s && s.querySelector("img[data-src]"); if (im) { im.src = im.dataset.src; im.removeAttribute("data-src"); } };
+      const later = () => slides.slice(1).forEach(load);
+      if (document.readyState === "complete") setTimeout(later, 500); else addEventListener("load", () => setTimeout(later, 500));
       let i = 0, t;
       const go = n => {
         slides[i].classList.remove("on"); dots.children[i].classList.remove("on");
         i = (n + slides.length) % slides.length;
+        load(slides[i]);
         slides[i].classList.add("on"); dots.children[i].classList.add("on"); paint(slides[i]);
         clearInterval(t); t = setInterval(() => go(i + 1), 7000);
       };

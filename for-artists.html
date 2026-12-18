@@ -149,7 +149,7 @@
       $("artistGrid").innerHTML = HG.galleryArtists().map((a) => {
         const ext = /^https?:/.test(a.href), ini = a.initials || a.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
         return `<a class="artist" href="${a.href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>
-          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
+          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img, 640)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
           <h3>${a.name}</h3><p>${a.role}</p></a>`;
       }).join("");
 

@@ -123,7 +123,7 @@
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const want = new URLSearchParams(location.search).get("e");
       const time = (t = "17:00") => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`; };
-      const poster = (e) => (e.poster && /^(https?:)?\/\//.test(e.poster) ? e.poster : `assets/photos/${e.poster || "event-" + e.id + ".jpg"}`);
+      const poster = (e) => HG.img(e.poster || `event-${e.id}.jpg`); // admin uploads are resized (data.js)
       const range = (e) => e.days.length === 1 ? HG.dayLabel(e.days[0], { weekday: "long", day: "numeric", month: "long", year: "numeric" })
         : `${HG.dayLabel(e.days[0], { weekday: "short", day: "numeric" })} – ${HG.dayLabel(e.days[e.days.length - 1], { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
 

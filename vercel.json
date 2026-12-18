@@ -1,5 +1,24 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "images": {
+    "sizes": [256, 640, 1080, 1600],
+    "qualities": [75],
+    "remotePatterns": [
+      { "protocol": "https", "hostname": "backend.hareandgrouse.com", "pathname": "/public/uploads/**" }
+    ],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 86400
+  },
+  "headers": [
+    {
+      "source": "/assets/(photos|img)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
+    },
+    {
+      "source": "/assets/(css|js)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
+    }
+  ]
 }
