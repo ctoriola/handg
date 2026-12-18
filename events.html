@@ -12,6 +12,8 @@
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://backend.hareandgrouse.com" crossorigin><!-- data (backend.js) -->
+  <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
   <script>
@@ -26,7 +28,7 @@
     <section class="event-hero ev-page-hero" id="evHero" style="padding:0">
       <img class="band-mono" src="assets/img/monogram-white.png" alt="">
       <div class="wrap">
-        <figure class="poster" style="margin:0"><img id="poster" src="assets/photos/event-night-in-1960.jpg" alt="Poster: Hare and Grouse presents A Night in 1960"></figure>
+        <figure class="poster" style="margin:0"><img id="poster" alt="Event poster" fetchpriority="high"><!-- src is set from the admin once the event loads --></figure>
         <div>
           <span class="eyebrow">Upcoming Event</span>
           <h1 id="evTitle">A Night in 1960</h1>
