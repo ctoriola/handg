@@ -78,8 +78,8 @@
       const gallery = p.gallery && p.gallery.length ? p.gallery : [p.img];
       $("pdp").innerHTML = `
         <div class="gallery">
-          <div class="thumbs">${gallery.map((g, i) => `<button class="${i ? "" : "on"}" data-src="${HG.img(g)}" aria-label="View image ${i + 1}"><img src="${HG.img(g)}" alt=""></button>`).join("")}</div>
-          <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0])}" alt="${p.name}"></div>
+          <div class="thumbs">${gallery.map((g, i) => `<button class="${i ? "" : "on"}" data-src="${HG.img(g, 1600)}" aria-label="View image ${i + 1}"><img src="${HG.img(g, 256)}" alt=""></button>`).join("")}</div>
+          <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0], 1600)}" alt="${p.name}" fetchpriority="high"></div>
         </div>
         <div class="pdp-info">
           ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${[p.style, period].filter(Boolean).join(" · ")}</span>`}

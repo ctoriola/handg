@@ -103,7 +103,7 @@
   HG.card = (p) => {
     return `<article class="card">
       <a class="card-img" href="product.html?id=${p.id}">
-        <img src="${HG.img(p.img)}" alt="${p.name}" loading="lazy">
+        <img src="${HG.img(p.img, 640)}" alt="${p.name}" loading="lazy">
         ${p.available === false ? '<span class="badge badge-light">Sold</span>' : p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
       </a>
       <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save ${p.name}">${ico.heart}</button>
@@ -133,7 +133,7 @@
                 ? c.mediums.map((m) => `<li><a href="shop.html?cat=${c.slug}&medium=${encodeURIComponent(m)}">${m}</a></li>`).join("")
                 : HG.styles.slice(0, 5).map((s) => `<li><a href="shop.html?cat=${c.slug}&style=${encodeURIComponent(s)}">${s}</a></li>`).join("")}
               <li><a href="auctions.html">${c.name} at Auction</a></li></ul></div>
-            <a class="mega-feature" href="shop.html?cat=${c.slug}"><img src="${HG.img(c.feature)}" alt="" loading="lazy"><span>${c.name}<small>${c.blurb}</small></span></a>
+            <a class="mega-feature" href="shop.html?cat=${c.slug}"><img src="${HG.img(c.feature, 640)}" alt="" loading="lazy"><span>${c.name}<small>${c.blurb}</small></span></a>
           </div>
         </div>
       </li>`;
@@ -258,7 +258,7 @@
     }
     body.innerHTML = items.map((p) => `
       <div class="bag-item">
-        <img src="${HG.img(p.img)}" alt="">
+        <img src="${HG.img(p.img, 256)}" alt="">
         <div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p><strong>${HG.money(p.price)}</strong></div>
         <button class="link" data-remove="${p.id}">Remove</button>
       </div>`).join("");
@@ -338,8 +338,8 @@
       const lots = [];
       if (q) (HG.sales || []).forEach((s) => s.lots.forEach((l) => (l.title + " " + l.artist).toLowerCase().includes(q) && lots.push([s, l])));
       res.innerHTML = r.length || lots.length
-        ? r.map((p) => `<a href="product.html?id=${p.id}"><img src="${HG.img(p.img)}" alt=""><span>${p.name}<small>${p.artist ? p.artist + " · " : ""}${HG.catName(p.cat)} · ${p.price ? HG.money(p.price) : "Price on request"}</small></span></a>`).join("") +
-          lots.slice(0, 3).map(([s, l]) => `<a href="lot.html?sale=${s.id}&lot=${l.n}"><img src="${HG.img(l.img)}" alt=""><span>${l.title}<small>Auction · Lot ${l.n} · ${s.title}</small></span></a>`).join("") +
+        ? r.map((p) => `<a href="product.html?id=${p.id}"><img src="${HG.img(p.img, 256)}" alt=""><span>${p.name}<small>${p.artist ? p.artist + " · " : ""}${HG.catName(p.cat)} · ${p.price ? HG.money(p.price) : "Price on request"}</small></span></a>`).join("") +
+          lots.slice(0, 3).map(([s, l]) => `<a href="lot.html?sale=${s.id}&lot=${l.n}"><img src="${HG.img(l.img, 256)}" alt=""><span>${l.title}<small>Auction · Lot ${l.n} · ${s.title}</small></span></a>`).join("") +
           `<a class="see-all" href="shop.html?q=${encodeURIComponent(input.value)}">See all results for “${input.value}”</a>`
         : input.value ? '<p class="none">No matches yet. Try “oil”, “abstract” or “chronograph”.</p>' : "";
       res.classList.toggle("on", !!input.value);
