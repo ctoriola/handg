@@ -31,9 +31,11 @@
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     return fetch(url, { signal: c.signal, cache: "no-store" }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
   };
+  // Market rates never replace the gallery's own (HG.fx.own, set once the catalogue loads).
+  const setFx = (fx) => { if (!(HG.fx && HG.fx.own)) HG.fx = fx; return HG.fx; };
   HG.loadRates = async (force) => {
     const cached = store.get("fx", null);
-    if (!force && cached && Date.now() - cached.fetched < FX_TTL) { HG.fx = cached; return HG.fx; }
+    if (!force && cached && Date.now() - cached.fetched < FX_TTL) return setFx(cached);
     const sources = [
       async () => { const d = await timed("https://open.er-api.com/v6/latest/USD"); if (d.result !== "success") throw 0;
         return { rates: pick(d.rates), updated: d.time_last_update_unix * 1000, source: "ExchangeRate-API" }; },
@@ -43,11 +45,10 @@
     for (const src of sources) {
       try {
         const fx = await src();
-        if (Object.keys(fx.rates).length === Object.keys(RATES).length) { HG.fx = { ...fx, fetched: Date.now(), stale: false }; store.set("fx", HG.fx); return HG.fx; }
+        if (Object.keys(fx.rates).length === Object.keys(RATES).length) { const fresh = { ...fx, fetched: Date.now(), stale: false }; store.set("fx", fresh); return setFx(fresh); }
       } catch (e) { /* try next source */ }
     }
-    HG.fx = cached ? { ...cached, stale: true } : FALLBACK;
-    return HG.fx;
+    return setFx(cached ? { ...cached, stale: true } : FALLBACK);
   };
   HG.fxNote = () => {
     if (HG.fx.own) {
@@ -367,12 +368,11 @@
     const h = $(".site-header");
     window.addEventListener("scroll", () => h.classList.toggle("scrolled", window.scrollY > 40), { passive: true });
 
-    // wait (briefly) for live exchange rates, and for the catalogue from the backend
-    // (backend.js), before pages render
-    await Promise.all([
-      Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]),
-      HG.catalogueReady || null
-    ]);
+    // wait for the catalogue from the backend (backend.js) before pages render. Prices use the
+    // gallery's own rates from the catalogue (below); only without them wait (briefly) for market rates.
+    const marketRates = HG.loadRates();
+    await HG.catalogueReady;
+    if (!(HG.backend && HG.backend.rates)) await Promise.race([marketRates, new Promise((r) => setTimeout(r, 4500))]);
     if (HG.backend && HG.backend.source !== "none") {
       // bag and favourites may hold works that are sold, unpublished or no longer listed
       HG.bag = HG.bag.filter((id) => { const p = HG.byId(id); return p && p.available !== false; });

@@ -92,27 +92,49 @@
     return true;
   }
 
-  HG.loadCatalogue = async function () {
-    if (!API) return HG.backend;
+  // Speed: a catalogue this browser loaded in the last FRESH_MS is shown straight away, and a
+  // fresh copy is fetched in the background for the next page. The backend checks prices and
+  // stock again at checkout, and events.html loads ticket availability live, so a few minutes'
+  // lag is safe. Older or missing copies wait for the backend (and are the fallback if it fails).
+  const FRESH_MS = 10 * 60 * 1000;
+  const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch (e) { return null; } };
+
+  const fetchLive = async () => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(API + "/api/v2/hg/catalogue", { signal: ctrl.signal, headers: { Accept: "application/json" } });
+      // Both requests at once (the events request used to wait for the catalogue).
+      // Upcoming events are for the homepage band; events.html reads ticket details from the same response.
+      const [res, events] = await Promise.all([
+        fetch(API + "/api/v2/hg/catalogue", { signal: ctrl.signal, headers: { Accept: "application/json" } }),
+        Promise.race([shared("/api/v2/hg/events", false), new Promise((r) => setTimeout(r, TIMEOUT_MS, null))])
+          .then((r) => (r && r.res.ok && r.data.events) || []).catch(() => [])
+      ]);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      // Upcoming events (homepage band); events.html loads its own, with ticket details.
-      data.events = await fetch(API + "/api/v2/hg/events", { signal: ctrl.signal, headers: { Accept: "application/json" } })
-        .then((r) => (r.ok ? r.json() : null)).then((r) => (r && r.events) || []).catch(() => []);
+      data.events = events;
       try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
-      use(data, "live");
-    } catch (err) {
-      console.warn("[HG.backend] Couldn't load the catalogue from " + API + ":", err.message || err);
-      try {
-        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-        if (cached) use(cached.data, "cached");
-      } catch (e) {}
+      return data;
     } finally {
       clearTimeout(timer);
+    }
+  };
+
+  HG.loadCatalogue = async function () {
+    if (!API) return HG.backend;
+    const cached = readCache();
+    if (cached && cached.data && Date.now() - cached.at < FRESH_MS) {
+      try {
+        use(cached.data, "cached");
+        fetchLive().catch(() => {}); // refresh the saved copy for the next page
+        return HG.backend;
+      } catch (e) { /* a bad saved copy: load live below */ }
+    }
+    try {
+      use(await fetchLive(), "live");
+    } catch (err) {
+      console.warn("[HG.backend] Couldn't load the catalogue from " + API + ":", err.message || err);
+      try { if (cached && cached.data) use(cached.data, "cached"); } catch (e) {}
     }
     return HG.backend;
   };
@@ -122,18 +144,51 @@
   const SESSION_KEY = "hg_session";
   const readSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { return null; } };
 
-  // Sends a request to the backend. body: object (JSON) or FormData. Throws Error(message).
-  HG.http = async function (path, { method = "GET", body, auth = true } = {}) {
-    if (!API) throw new Error("The shop isn't connected yet. Please try again later.");
+  const urlFor = (path) => (/^https?:/.test(path) ? path : API + path);
+  const headersFor = (auth) => {
     const headers = { Accept: "application/json" };
     const session = readSession();
     if (auth && session && session.token) headers.Authorization = "Bearer " + session.token;
-    if (body && !(body instanceof FormData)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
-    let res;
-    try { res = await fetch(/^https?:/.test(path) ? path : API + path, { method, headers, body }); }
-    catch (e) { throw new Error("We couldn't reach the gallery's system. Check your connection and try again."); }
+    return headers;
+  };
+  const send = (url, opts) => fetch(url, opts).then(async (res) => {
     let data = {};
     try { data = await res.json(); } catch (e) {}
+    return { res, data };
+  });
+
+  // Speed: GET requests a page is known to make (see EARLY below) start while the page is still
+  // loading, alongside the catalogue, instead of one after another once it has rendered. The
+  // page's own HG.http call then picks up the request already on its way (each one only once,
+  // and only within a minute, so later calls, e.g. after a bid, always ask the backend again).
+  const early = new Map(); // url|auth -> { at, p }
+  const earlyKey = (url, headers) => url + "|" + (headers.Authorization || "");
+  const shared = (path, auth) => {
+    const url = urlFor(path), headers = headersFor(auth), key = earlyKey(url, headers);
+    const hit = early.get(key);
+    if (hit && Date.now() - hit.at < 60000) return hit.p;
+    const p = send(url, { headers });
+    early.set(key, { at: Date.now(), p });
+    p.catch(() => early.delete(key));
+    return p;
+  };
+  const takeEarly = (key) => {
+    const hit = early.get(key);
+    early.delete(key);
+    return hit && Date.now() - hit.at < 60000 ? hit.p : null;
+  };
+
+  // Sends a request to the backend. body: object (JSON) or FormData. Throws Error(message).
+  HG.http = async function (path, { method = "GET", body, auth = true } = {}) {
+    if (!API) throw new Error("The shop isn't connected yet. Please try again later.");
+    const url = urlFor(path);
+    const headers = headersFor(auth);
+    const session = readSession();
+    if (body && !(body instanceof FormData)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
+    const pre = method === "GET" && !body ? takeEarly(earlyKey(url, headers)) : null;
+    let res, data;
+    try { ({ res, data } = await (pre ? pre.catch(() => send(url, { method, headers })) : send(url, { method, headers, body }))); }
+    catch (e) { throw new Error("We couldn't reach the gallery's system. Check your connection and try again."); }
     if (res.status === 401 && auth && session) { HG.auth.clear(); }
     const failed = !res.ok || data.result === false || data.ok === false;
     if (failed) {
@@ -213,6 +268,20 @@
     }
     return false;
   };
+
+  // Requests each page makes once it renders, started now (see "early" above).
+  // [path, auth]: auth must match the page's own HG.http call, or it isn't picked up.
+  if (API) {
+    const page = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "");
+    const auctionPage = ["index", "auctions", "sale", "lot"].includes(page); // these load auction.js
+    const EARLY = [
+      // sales: auction.js on auction pages (signed in, for "my bids"), app.js's menu everywhere else
+      ["/api/v2/hg/auctions", auctionPage],
+      ...(page === "events" ? [["/api/v2/hg/events", false], ["/api/v2/hg/checkout/options", false]] : []),
+      ...(page === "checkout" ? [["/api/v2/hg/checkout/options", false]] : [])
+    ];
+    EARLY.forEach(([path, auth]) => shared(path, auth).catch(() => {}));
+  }
 
   // Start now, while the rest of the page loads; app.js waits for it before pages render.
   HG.catalogueReady = HG.loadCatalogue();
