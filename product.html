@@ -8,8 +8,14 @@
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://backend.hareandgrouse.com" crossorigin><!-- data (backend.js) -->
+  <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <div id="hg-header"></div>
@@ -72,8 +78,8 @@
       const gallery = p.gallery && p.gallery.length ? p.gallery : [p.img];
       $("pdp").innerHTML = `
         <div class="gallery">
-          <div class="thumbs">${gallery.map((g, i) => `<button class="${i ? "" : "on"}" data-src="${HG.img(g)}" aria-label="View image ${i + 1}"><img src="${HG.img(g)}" alt=""></button>`).join("")}</div>
-          <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0])}" alt="${p.name}"></div>
+          <div class="thumbs">${gallery.map((g, i) => `<button class="${i ? "" : "on"}" data-src="${HG.img(g, 1600)}" aria-label="View image ${i + 1}"><img src="${HG.img(g, 256)}" alt=""></button>`).join("")}</div>
+          <div class="main-img" id="mainImg"><img src="${HG.img(gallery[0], 1600)}" alt="${p.name}" fetchpriority="high"></div>
         </div>
         <div class="pdp-info">
           ${p.artist ? `<p class="lot-artist" style="font-size:26px">${p.artist}</p>` : `<span class="eyebrow">${[p.style, period].filter(Boolean).join(" · ")}</span>`}

@@ -29,7 +29,24 @@ HG.articles = [
   { title: "Inside the Saleroom: How Our Online Auctions Work", tag: "Auctions", img: "gallery-auction.jpg", read: "5 min read" },
 ];
 
-HG.img = (f) => (!f ? "assets/img/favicon.png" : /^(https?:)?\/\//.test(f) ? f : "assets/photos/" + f);
+// Image address for a file in assets/photos or a full URL. w: the width it is shown at (256, 640,
+// 1080 or 1600, the sizes allowed in vercel.json "images").
+// Speed: on the live site and Vercel previews, photos uploaded in the admin (often several MB) go
+// through Vercel's image service, which resizes them to w and serves WebP. If that service fails,
+// the original upload loads instead (the error handler below).
+const HG_IMG_SERVICE = /(^|\.)hareandgrouse\.com$|\.vercel\.app$/.test(location.hostname);
+HG.img = (f, w = 1080) => {
+  if (!f) return "assets/img/favicon.png";
+  if (!/^(https?:)?\/\//.test(f)) return "assets/photos/" + f;
+  if (HG_IMG_SERVICE && /^https:\/\/backend\.hareandgrouse\.com\/public\/uploads\//.test(f)) return `/_vercel/image?url=${encodeURIComponent(f)}&w=${w}&q=75`;
+  return f;
+};
+document.addEventListener("error", (e) => {
+  const el = e.target;
+  if (!el || el.tagName !== "IMG" || !el.src.includes("/_vercel/image")) return;
+  const original = new URL(el.src).searchParams.get("url");
+  if (original) { e.stopPropagation(); el.src = original; } // before any onerror placeholder runs
+}, true);
 HG.byId = (id) => HG.products.find((p) => p.id === id);
 HG.catName = (slug) => (HG.categories.find((c) => c.slug === slug) || {}).name || "All";
 HG.byline = (p) => p.artist || [p.sub, (p.period || "").replace("-", "–")].filter(Boolean).join(" · ");

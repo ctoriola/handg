@@ -9,8 +9,14 @@
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://backend.hareandgrouse.com" crossorigin><!-- data (backend.js) -->
+  <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <div id="hg-header"></div>
@@ -92,7 +98,7 @@
           : `<div><small>Closed</small><span>${A.date(A.saleEnd(s))}</span></div><div><small>Sold by lot</small><span>${Math.round(s.lots.filter(l => A.result(s, l).sold).length / s.lots.length * 100)}%</span></div>`;
         const cta = st === "live" ? "Bid Now" : st === "upcoming" ? "Preview Lots" : "View Results";
         return `<article class="sale-card">
-          <a class="sale-img" href="sale.html?id=${s.id}"><img src="${HG.img(s.img)}" alt="" loading="lazy"></a>
+          <a class="sale-img" href="sale.html?id=${s.id}"><img src="${HG.img(s.img, 640)}" alt="" loading="lazy"></a>
           <div class="sale-body">
             <span class="sale-status">${status} · Sale ${A.esc(s.code)}</span>
             <h2><a href="sale.html?id=${encodeURIComponent(s.id)}">${A.esc(s.title)}</a></h2>

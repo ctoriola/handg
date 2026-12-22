@@ -31,9 +31,11 @@
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     return fetch(url, { signal: c.signal, cache: "no-store" }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
   };
+  // Market rates never replace the gallery's own (HG.fx.own, set once the catalogue loads).
+  const setFx = (fx) => { if (!(HG.fx && HG.fx.own)) HG.fx = fx; return HG.fx; };
   HG.loadRates = async (force) => {
     const cached = store.get("fx", null);
-    if (!force && cached && Date.now() - cached.fetched < FX_TTL) { HG.fx = cached; return HG.fx; }
+    if (!force && cached && Date.now() - cached.fetched < FX_TTL) return setFx(cached);
     const sources = [
       async () => { const d = await timed("https://open.er-api.com/v6/latest/USD"); if (d.result !== "success") throw 0;
         return { rates: pick(d.rates), updated: d.time_last_update_unix * 1000, source: "ExchangeRate-API" }; },
@@ -43,11 +45,10 @@
     for (const src of sources) {
       try {
         const fx = await src();
-        if (Object.keys(fx.rates).length === Object.keys(RATES).length) { HG.fx = { ...fx, fetched: Date.now(), stale: false }; store.set("fx", HG.fx); return HG.fx; }
+        if (Object.keys(fx.rates).length === Object.keys(RATES).length) { const fresh = { ...fx, fetched: Date.now(), stale: false }; store.set("fx", fresh); return setFx(fresh); }
       } catch (e) { /* try next source */ }
     }
-    HG.fx = cached ? { ...cached, stale: true } : FALLBACK;
-    return HG.fx;
+    return setFx(cached ? { ...cached, stale: true } : FALLBACK);
   };
   HG.fxNote = () => {
     if (HG.fx.own) {
@@ -102,7 +103,7 @@
   HG.card = (p) => {
     return `<article class="card">
       <a class="card-img" href="product.html?id=${p.id}">
-        <img src="${HG.img(p.img)}" alt="${p.name}" loading="lazy">
+        <img src="${HG.img(p.img, 640)}" alt="${p.name}" loading="lazy">
         ${p.available === false ? '<span class="badge badge-light">Sold</span>' : p.sale ? '<span class="badge">Sale</span>' : p.isNew ? '<span class="badge badge-light">New Arrival</span>' : ""}
       </a>
       <button class="fav ${HG.favs.has(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Save ${p.name}">${ico.heart}</button>
@@ -132,7 +133,7 @@
                 ? c.mediums.map((m) => `<li><a href="shop.html?cat=${c.slug}&medium=${encodeURIComponent(m)}">${m}</a></li>`).join("")
                 : HG.styles.slice(0, 5).map((s) => `<li><a href="shop.html?cat=${c.slug}&style=${encodeURIComponent(s)}">${s}</a></li>`).join("")}
               <li><a href="auctions.html">${c.name} at Auction</a></li></ul></div>
-            <a class="mega-feature" href="shop.html?cat=${c.slug}"><img src="${HG.img(c.feature)}" alt="" loading="lazy"><span>${c.name}<small>${c.blurb}</small></span></a>
+            <a class="mega-feature" href="shop.html?cat=${c.slug}"><img src="${HG.img(c.feature, 640)}" alt="" loading="lazy"><span>${c.name}<small>${c.blurb}</small></span></a>
           </div>
         </div>
       </li>`;
@@ -224,7 +225,7 @@
         </div>
         <div class="foot-cols">
           <div><h4>Shop</h4><ul>${HG.categories.map((c) => `<li><a href="shop.html?cat=${c.slug}">${c.name}</a></li>`).join("")}</ul></div>
-          <div><h4>The Gallery</h4><ul><li><a href="events.html">Events &amp; Tickets</a></li><li><a href="curating.html">Curating Your Space</a></li><li><a href="for-artists.html">For Artists</a></li><li><a href="index.html#artists">Our Artists</a></li><li><a href="index.html#journal">The Journal</a></li><li><a href="index.html#visit">Visit &amp; Contact</a></li></ul></div>
+          <div><h4>The Gallery</h4><ul><li><a href="events.html">Events &amp; Tickets</a></li><li><a href="curating.html">Curating Your Space</a></li><li><a href="for-artists.html">For Artists</a></li><li><a href="index.html#artists">Our Artists</a></li><li><a href="index.html#journal">The Journal</a></li><li><a href="feedback.html">Share Feedback</a></li><li><a href="index.html#visit">Visit &amp; Contact</a></li></ul></div>
           <div><h4>Customer Care</h4><ul><li><a href="#">Help Centre</a></li><li><a href="#">Conditions of Sale</a></li><li><a href="#">Shipping &amp; Returns</a></li><li><a href="#">Track an Order</a></li><li><a href="#">Make an Enquiry</a></li></ul></div>
           <div><h4>Auctions</h4><ul><li><a href="auctions.html">Live Auctions</a></li><li><a href="auctions.html#results">Past Results</a></li><li><a href="auctions.html#how">How to Bid</a></li><li><a href="index.html#consign">Consign</a></li></ul></div>
         </div>
@@ -257,7 +258,7 @@
     }
     body.innerHTML = items.map((p) => `
       <div class="bag-item">
-        <img src="${HG.img(p.img)}" alt="">
+        <img src="${HG.img(p.img, 256)}" alt="">
         <div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p><strong>${HG.money(p.price)}</strong></div>
         <button class="link" data-remove="${p.id}">Remove</button>
       </div>`).join("");
@@ -337,8 +338,8 @@
       const lots = [];
       if (q) (HG.sales || []).forEach((s) => s.lots.forEach((l) => (l.title + " " + l.artist).toLowerCase().includes(q) && lots.push([s, l])));
       res.innerHTML = r.length || lots.length
-        ? r.map((p) => `<a href="product.html?id=${p.id}"><img src="${HG.img(p.img)}" alt=""><span>${p.name}<small>${p.artist ? p.artist + " · " : ""}${HG.catName(p.cat)} · ${p.price ? HG.money(p.price) : "Price on request"}</small></span></a>`).join("") +
-          lots.slice(0, 3).map(([s, l]) => `<a href="lot.html?sale=${s.id}&lot=${l.n}"><img src="${HG.img(l.img)}" alt=""><span>${l.title}<small>Auction · Lot ${l.n} · ${s.title}</small></span></a>`).join("") +
+        ? r.map((p) => `<a href="product.html?id=${p.id}"><img src="${HG.img(p.img, 256)}" alt=""><span>${p.name}<small>${p.artist ? p.artist + " · " : ""}${HG.catName(p.cat)} · ${p.price ? HG.money(p.price) : "Price on request"}</small></span></a>`).join("") +
+          lots.slice(0, 3).map(([s, l]) => `<a href="lot.html?sale=${s.id}&lot=${l.n}"><img src="${HG.img(l.img, 256)}" alt=""><span>${l.title}<small>Auction · Lot ${l.n} · ${s.title}</small></span></a>`).join("") +
           `<a class="see-all" href="shop.html?q=${encodeURIComponent(input.value)}">See all results for “${input.value}”</a>`
         : input.value ? '<p class="none">No matches yet. Try “oil”, “abstract” or “chronograph”.</p>' : "";
       res.classList.toggle("on", !!input.value);
@@ -367,12 +368,11 @@
     const h = $(".site-header");
     window.addEventListener("scroll", () => h.classList.toggle("scrolled", window.scrollY > 40), { passive: true });
 
-    // wait (briefly) for live exchange rates, and for the catalogue from the backend
-    // (backend.js), before pages render
-    await Promise.all([
-      Promise.race([HG.loadRates(), new Promise((r) => setTimeout(r, 4500))]),
-      HG.catalogueReady || null
-    ]);
+    // wait for the catalogue from the backend (backend.js) before pages render. Prices use the
+    // gallery's own rates from the catalogue (below); only without them wait (briefly) for market rates.
+    const marketRates = HG.loadRates();
+    await HG.catalogueReady;
+    if (!(HG.backend && HG.backend.rates)) await Promise.race([marketRates, new Promise((r) => setTimeout(r, 4500))]);
     if (HG.backend && HG.backend.source !== "none") {
       // bag and favourites may hold works that are sold, unpublished or no longer listed
       HG.bag = HG.bag.filter((id) => { const p = HG.byId(id); return p && p.available !== false; });

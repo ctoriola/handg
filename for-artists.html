@@ -9,8 +9,14 @@
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://backend.hareandgrouse.com" crossorigin><!-- data (backend.js) -->
+  <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <div id="hg-header"></div>
@@ -143,7 +149,7 @@
       $("artistGrid").innerHTML = HG.galleryArtists().map((a) => {
         const ext = /^https?:/.test(a.href), ini = a.initials || a.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
         return `<a class="artist" href="${a.href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>
-          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
+          <div class="artist-img">${a.img ? `<img src="${HG.img(a.img, 640)}" alt="" loading="lazy">` : `<span class="initials">${ini}</span>`}</div>
           <h3>${a.name}</h3><p>${a.role}</p></a>`;
       }).join("");
 

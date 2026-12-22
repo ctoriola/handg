@@ -9,8 +9,14 @@
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://backend.hareandgrouse.com" crossorigin><!-- data (backend.js) -->
+  <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <div id="hg-header"></div>
@@ -89,7 +95,7 @@
           </form>
           <aside class="co-summary">
             <h3>Your order</h3>
-            ${items.map((p) => `<div class="bag-item"><img src="${HG.img(p.img)}" alt=""><div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p></div><strong>${HG.money(p.price, "NGN")}</strong></div>`).join("")}
+            ${items.map((p) => `<div class="bag-item"><img src="${HG.img(p.img, 256)}" alt=""><div><a href="product.html?id=${p.id}">${p.name}</a><p class="muted">${HG.byline(p)}</p></div><strong>${HG.money(p.price, "NGN")}</strong></div>`).join("")}
             <div class="sum" style="margin-top:18px"><span>Subtotal</span><strong>${HG.money(subtotal, "NGN")}</strong></div>
             <p class="muted small">Delivery is arranged by the gallery with insured fine-art couriers; any delivery charge set for a work is added to the total.${HG.currency !== "NGN" ? ` About ${HG.money(subtotal)}.` : ""} You pay in naira.</p>
           </aside>

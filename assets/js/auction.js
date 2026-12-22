@@ -141,8 +141,9 @@
   /* ---------------- registration & watchlist ---------------- */
   A.reg = () => (A.me && A.me.paddle ? A.me : null);
   const signIn = () => {
-    const here = location.pathname.split("/").pop() + location.search;
-    location.href = "account.html?next=" + encodeURIComponent(here || "auctions.html");
+    // The live site serves clean URLs ("/lot?sale=…"), but account.html only accepts "name.html" pages.
+    const page = (location.pathname.split("/").pop() || "auctions").replace(/\.html$/, "");
+    location.href = "account.html?next=" + encodeURIComponent(page + ".html" + location.search);
   };
   A.watching = (sale, lot) => !!lot.watching;
   A.toggleWatch = async (sale, lot) => {
@@ -185,7 +186,7 @@
     }
     const href = `lot.html?sale=${encodeURIComponent(sale.id)}&lot=${lot.n}`;
     return `<article class="lot-card" data-sale="${esc(sale.id)}" data-lot="${lot.n}">
-      <a class="card-img" href="${href}"><img src="${HG.img(lot.img)}" alt="${esc(lot.title)}" loading="lazy">${A.pill(sale, lot)}</a>
+      <a class="card-img" href="${href}"><img src="${HG.img(lot.img, 640)}" alt="${esc(lot.title)}" loading="lazy">${A.pill(sale, lot)}</a>
       ${s === "closed" ? "" : `<button class="fav ${lot.watching ? "on" : ""}" data-watch="${esc(sale.id)}:${lot.n}" aria-label="Watch lot ${lot.n}">${HG.ico.heart}</button>`}
       <a class="card-body" href="${href}">
         <span class="lot-no">Lot ${lot.n}</span>
