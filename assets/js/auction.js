@@ -31,8 +31,8 @@
   function apply(data) {
     skew = (data.now || Date.now()) - Date.now();
     increments = data.increments || increments;
-    A.SOFT_CLOSE_MIN = data.soft_close_minutes ?? A.SOFT_CLOSE_MIN;
-    A.PAY_DAYS = data.pay_days ?? A.PAY_DAYS;
+    A.SOFT_CLOSE_MIN = data.soft_close_minutes != null ? data.soft_close_minutes : A.SOFT_CLOSE_MIN;
+    A.PAY_DAYS = data.pay_days != null ? data.pay_days : A.PAY_DAYS;
     // Update the sale and lot objects in place, so pages holding them see the new state.
     const known = new Map(HG.sales.map((s) => [s.id, s]));
     HG.sales = (data.sales || []).map((ns) => {
@@ -45,7 +45,7 @@
       s.past = s.lots.length > 0 && s.lots.every((l) => l.status === "closed") && s.lots.every((l) => l.endsAt < A.now() - 24 * 60 * MIN);
       return s;
     });
-    if (HG.sales.length) A.PREMIUM = HG.sales.find((s) => !s.past)?.premium ?? HG.sales[0].premium;
+    if (HG.sales.length) { const cur = HG.sales.find((s) => !s.past); A.PREMIUM = cur && cur.premium != null ? cur.premium : HG.sales[0].premium; }
     A.me = data.me || null;
   }
   A.load = async () => {
@@ -159,7 +159,7 @@
   };
 
   /* ---------------- shared UI ---------------- */
-  const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   A.esc = esc;
 
   A.pill = (sale, lot) => {
@@ -298,7 +298,7 @@
         if (!lot) return;
         const ms = lot.endsAt - A.now();
         el.textContent = A.fmt(ms);
-        el.closest(".closes, .countdown")?.classList.toggle("urgent", ms > 0 && ms < 5 * MIN);
+        const box = el.closest(".closes, .countdown"); if (box) box.classList.toggle("urgent", ms > 0 && ms < 5 * MIN);
         if (ms <= 0 && !el.dataset.done) { el.dataset.done = 1; onChange && onChange({ type: "closed", sale, lot }); }
       });
     }, 1000);

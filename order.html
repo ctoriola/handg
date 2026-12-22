@@ -44,7 +44,7 @@
       const root = $("order");
       const qs = new URLSearchParams(location.search);
       const code = qs.get("code") || localStorage.getItem("hg_last_order");
-      const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       let notice = "";
 
       if (!code) { root.innerHTML = `<div class="no-results"><h2>No order to show</h2><p class="muted"><a class="link" href="account.html">See your orders</a></p></div>`; return; }
@@ -150,7 +150,7 @@
           HG.christmasConfetti();
         }
 
-        $("trForm")?.addEventListener("submit", async (e) => {
+        if ($("trForm")) $("trForm").addEventListener("submit", async (e) => {
           e.preventDefault();
           const form = e.target, err = $("trErr"), btn = form.querySelector("button");
           err.textContent = "";

@@ -1,5 +1,6 @@
 /* Hare & Grouse — shared UI: header, footer, currency, favourites, bag, search */
 (function () {
+  document.documentElement.classList.add("hg-js"); // the site's scripts run in this browser: no "couldn't load" notice
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -26,7 +27,7 @@
   HG.convert = (usd, cur = HG.currency) => usd * HG.rate(cur);
   HG.money = (usd, cur = HG.currency) => RATES[cur].s + Math.round(HG.convert(usd, cur)).toLocaleString("en-US");
 
-  const pick = (all) => { const o = { USD: 1 }; Object.keys(RATES).forEach((k) => { const v = all[k] ?? all[k.toLowerCase()]; if (v) o[k] = +v; }); return o; };
+  const pick = (all) => { const o = { USD: 1 }; Object.keys(RATES).forEach((k) => { const v = all[k] != null ? all[k] : all[k.toLowerCase()]; if (v) o[k] = +v; }); return o; };
   const timed = (url, ms = 4000) => {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     return fetch(url, { signal: c.signal, cache: "no-store" }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });

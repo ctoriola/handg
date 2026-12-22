@@ -61,7 +61,7 @@
       const $ = (id) => document.getElementById(id);
       const root = $("watch");
       const slug = new URLSearchParams(location.search).get("e") || "";
-      const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const night = (d, opts) => new Date(d + "T12:00:00+01:00").toLocaleDateString("en-GB", Object.assign({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" }, opts || {}));
       const when = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
       const api = "/api/v2/hg/stream/" + encodeURIComponent(slug);
@@ -144,7 +144,7 @@
           ${st.watermark ? `<div class="watermark" id="wm">${esc(st.watermark)}</div>` : ""}`;
         player = $("player");
         player.addEventListener("error", () => heartbeat(true));
-        document.querySelector(".slate")?.remove();
+        document.querySelectorAll(".slate").forEach((el) => el.remove());
         root.querySelector(".watch-bar").insertAdjacentHTML("beforeend", `<button class="btn btn-outline" data-stop>Stop Watching</button>`);
         moveMark(); mark = setInterval(moveMark, 20000);
         beat = setInterval(heartbeat, (st.heartbeat_seconds || 30) * 1000);
@@ -175,7 +175,7 @@
 
       function showEnded(message) {
         $("stage").innerHTML = `<div class="slate"><h2>Playback stopped</h2><p>${esc(message)}</p><button class="btn btn-gold" onclick="location.reload()">Reload</button></div>`;
-        root.querySelector("[data-stop]")?.remove();
+        root.querySelectorAll("[data-stop]").forEach((el) => el.remove());
       }
 
       // The watermark moves around so it can't be cropped out of a recording.

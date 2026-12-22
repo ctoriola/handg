@@ -997,3 +997,13 @@ body.has-buybar .toast { bottom: 92px; }
 }
 /* spam trap on forms: hidden from people, filled in by bots */
 .hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* If the site's scripts never start (a very old phone browser, Opera Mini, or scripts turned off),
+   pages stay half-empty. After 6 seconds without app.js (which adds .hg-js straight away), say so. */
+html:not(.hg-js) body::after {
+  content: "This page couldn\2019 t fully load in this browser. Please update your browser or open hareandgrouse.com in Chrome. To book tickets, message @hareandgrouse on Instagram.";
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; padding: 14px 16px;
+  background: #031706; color: #fff; border-top: 2px solid #CD9A49; font: 15px/1.45 Jost, Arial, sans-serif; text-align: center;
+  opacity: 0; animation: hg-nojs 0s 6s forwards;
+}
+@keyframes hg-nojs { to { opacity: 1; } }

@@ -151,7 +151,7 @@
         $("offerFx").textContent = HG.currency === "USD" ? "" : `Converted at today's rate: $1 = ${HG.sym()}${HG.rate().toLocaleString("en-US", { maximumFractionDigits: 2 })}.`;
         (p.price ? $("offerAmt") : $("offerEmail")).focus();
       }
-      $("offerBtn")?.addEventListener("click", openOffer);
+      if ($("offerBtn")) $("offerBtn").addEventListener("click", openOffer);
       $("offerClose").onclick = () => modal.classList.remove("on");
       modal.onclick = e => { if (e.target === modal) modal.classList.remove("on"); };
       const me = HG.auth && HG.auth.user;

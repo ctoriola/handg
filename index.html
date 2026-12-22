@@ -79,7 +79,7 @@
     <section class="band event-band" id="eventBand">
       <img class="band-mono" src="assets/img/monogram.png" alt="">
       <div class="wrap">
-        <a class="poster" href="events.html"><img alt="Event poster" loading="lazy"><!-- src is set once the event loads --></a>
+        <a class="poster" href="events.html"><img alt="" loading="lazy"><!-- src is set once the event loads --></a>
         <div>
           <span class="eyebrow" id="evEyebrow">Upcoming Event</span>
           <h2 id="evTitle"></h2>
@@ -177,7 +177,7 @@
       // live auction band: first live sale, its next four lots to close
       const sale = HG.sales.find(s => A.saleStatus(s) === "live") || HG.sales.find(s => A.saleStatus(s) === "upcoming");
       const drawBand = () => {
-        if (!sale) { $("liveBand")?.remove(); return; }
+        if (!sale) { if ($("liveBand")) $("liveBand").remove(); return; }
         const open = sale.lots.filter(l => A.status(sale, l) !== "closed");
         const lots = (open.length ? open : sale.lots).slice(0, 4);
         $("bandTitle").textContent = sale.title;
@@ -204,11 +204,11 @@
 
       // rails
       // Rails with nothing published are hidden.
-      const rail = (id, sec, list) => list.length ? ($(id).innerHTML = list.map(HG.card).join("")) : $(sec)?.remove();
+      const rail = (id, sec, list) => list.length ? ($(id).innerHTML = list.map(HG.card).join("")) : ($(sec) && $(sec).remove());
       rail("newRail", "new", HG.products.filter(p => p.cat === "art"));
       rail("watchRail", "watches", HG.products.filter(p => p.cat === "watches" || p.sub === "Jewelry"));
       const family = HG.galleryArtists();
-      if (!family.length) $("artists")?.remove();
+      if (!family.length && $("artists")) $("artists").remove();
 
       // artists
       if (family.length) $("artistGrid").innerHTML = family.map(a => {

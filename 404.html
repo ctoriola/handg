@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page not found | Hare &amp; Grouse</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/img/favicon.png">
+  <script>
+    // Vercel shows this page for any address that doesn't exist. Many come from a mistyped or
+    // reformatted link (capitals, ".htm", a trailing space or full stop, "event" for "events"),
+    // so send those straight to the right page. Plain old JavaScript, so every phone browser runs it.
+    (function () {
+      var pages = ["events", "shop", "product", "auctions", "sale", "lot", "feedback", "curating", "for-artists", "account", "checkout", "order", "watch"];
+      var aliases = { event: "events", tickets: "events", ticket: "events", index: "", home: "" };
+      var path;
+      try { path = decodeURIComponent(location.pathname); } catch (e) { path = location.pathname; }
+      var name = path.toLowerCase()
+        .replace(/^\/+/, "")
+        .replace(/[\s.,;:!?)\]'"]+$/, "")
+        .replace(/\/+$/, "")
+        .replace(/\.html?$/, "");
+      if (aliases.hasOwnProperty(name)) name = aliases[name];
+      var target = "/" + name;
+      if ((name === "" || pages.indexOf(name) > -1) && target !== location.pathname) {
+        location.replace(target + location.search + location.hash);
+      }
+    })();
+  </script>
+  <style>
+    :root { --green: #031706; --gold: #CD9A49; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px;
+      background: var(--green); color: #fff; font: 16px/1.6 Jost, Arial, sans-serif; text-align: center; }
+    main { max-width: 460px; }
+    img { width: 180px; height: auto; margin-bottom: 28px; }
+    h1 { font: 500 34px/1.2 "Cormorant Garamond", Georgia, serif; margin: 0 0 12px; }
+    p { color: rgba(255,255,255,.78); margin: 0 0 28px; }
+    a.btn { display: block; margin: 0 auto 12px; max-width: 320px; padding: 14px 20px; border: 1px solid var(--gold);
+      color: #fff; text-decoration: none; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+    a.btn.gold { background: var(--gold); color: var(--green); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/assets/img/wordmark-white.png" alt="Hare &amp; Grouse">
+    <h1>We couldn't find that page</h1>
+    <p>The link may be mistyped or out of date. These will get you where you're going.</p>
+    <a class="btn gold" href="/events">Events &amp; Tickets</a>
+    <a class="btn" href="/">Home</a>
+    <a class="btn" href="/shop?cat=art">Browse Art</a>
+  </main>
+</body>
+</html>
