@@ -150,6 +150,13 @@
       }
       const ev = events.find((e) => e.id === want) || upcoming[0] || events[0];
       const n = ev.days.length;
+      // A ticket can be free always (price 0) or on some nights only (free_nights).
+      const priceOn = (t, day) => (day && (t.free_nights || []).includes(day) ? 0 : t.price);
+      const taxOn = (t, day) => (priceOn(t, day) ? t.tax || 0 : 0);
+      const money = (v) => (v ? HG.naira(v) : "Free");
+      const priceHtml = (t, day) => { const p = priceOn(t, day); return p
+        ? `<strong>${HG.naira(p)}</strong><small>per person${t.tax ? ` + ${HG.naira(t.tax)} VAT` : ""}${HG.nairaAlt(p) ? " · " + HG.nairaAlt(p) : ""}</small>`
+        : `<strong>Free</strong><small>${t.price ? `<s>${HG.naira(t.price)}</s> · ` : ""}no payment needed</small>`; };
       const allLabel = n === 1 ? "The night" : `All ${n} nights`;
 
       document.title = `${ev.title} | Hare & Grouse`;
@@ -165,11 +172,18 @@
       const mapUrl = ev.map_url || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${ev.venue}, ${ev.address}`);
       const prices = ev.tickets.map((t) => t.price).filter(Boolean);
       $("evSummary").textContent = ev.summary || "";
+      const freeNights = ev.status !== "published" ? [] : ev.days.filter((d) => Date.now() <= HG.eventStart(d, "23:59").getTime()
+        && ev.tickets.some((t) => t.on_sale && t.days === 1 && priceOn(t, d) === 0 && !(t.nights_left && t.nights_left[d] <= 0)));
+      // Every night still to come is free: only the free ticket can be booked; the others are greyed out.
+      const freeOnly = freeNights.length > 0 && ev.days.every((d) => freeNights.includes(d) || Date.now() > HG.eventStart(d, "23:59").getTime());
+      const isFreeTicket = (t) => t.on_sale && t.days === 1 && freeNights.some((d) => priceOn(t, d) === 0);
       $("evFacts").innerHTML = `
         <div><small>Dates</small><strong>${esc(range(ev))}</strong></div>
         <div><small>Time</small><strong>From ${time(ev.startTime)}${n > 1 ? " each night" : ""}</strong></div>
-        ${prices.length ? `<div><small>Tickets from</small><strong>${HG.naira(Math.min(...prices))}</strong></div>` : ""}
-        <div style="grid-column:1/-1"><small>Venue</small><strong>${esc([ev.venue, ev.address].filter(Boolean).join(", "))}</strong></div>`;
+        ${prices.length && !freeOnly ? `<div><small>Tickets from</small><strong>${HG.naira(Math.min(...prices))}</strong></div>` : ""}
+        ${freeNights.length ? `<div style="grid-column:1/-1"><small>Free entry</small><strong>${freeNights.map((d) => HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })).join(", ")}. <a class="link" href="#tickets">Book your free ticket</a></strong></div>` : ""}
+        <div style="grid-column:1/-1"><small>Venue</small><strong>${esc([ev.venue, ev.address].filter(Boolean).join(", "))}</strong></div>
+        ${ev.livestream ? `<div style="grid-column:1/-1"><small>Can't make it?</small><strong>Watch the livestream with a Livestream Pass. <a class="link" href="${esc(ev.livestream.watch_url)}">Already have one? Watch here</a></strong></div>` : ""}`;
       $("mapLink").href = mapUrl;
 
       const clock = () => {
@@ -209,35 +223,39 @@
       const open = (day) => Date.now() <= HG.eventStart(day, "23:59").getTime();
       const nightLeft = (t, d) => (t.nights_left && t.nights_left[d] !== undefined ? t.nights_left[d] : Infinity);
       const dayPrice = {};
-      ev.tickets.filter((t) => t.days === 1).forEach((t) => { if (!(t.tier in dayPrice)) dayPrice[t.tier] = t.price; });
+      // Savings compare like with like: in-person passes with in-person, livestream with livestream.
+      const priceKey = (t) => (t.format === "livestream" ? "stream:" : "") + t.tier;
+      ev.tickets.filter((t) => t.days === 1).forEach((t) => { if (!(priceKey(t) in dayPrice)) dayPrice[priceKey(t)] = t.price; });
       const qty = {};
       const maxFor = (t) => Math.max(1, Math.min(t.max_per_order || 10, t.left ?? Infinity));
       if (!ev.tickets.length) $("ticketList").innerHTML = `<p class="muted">Tickets aren't on sale yet.</p>`;
       else $("ticketList").innerHTML = ev.tickets.map((t) => {
-        const saving = t.days > 1 && dayPrice[t.tier] ? dayPrice[t.tier] * t.days - t.price : 0;
+        const saving = t.days > 1 && dayPrice[priceKey(t)] ? dayPrice[priceKey(t)] * t.days - t.price : 0;
         const nights = t.days === 1 ? ev.days.filter((d) => open(d) && nightLeft(t, d) > 0) : [];
-        const soldOut = !t.on_sale || ev.status !== "published" || (t.days > 1 ? Date.now() > first.getTime() : !nights.length);
+        const off = freeOnly && !isFreeTicket(t);
+        const soldOut = off || !t.on_sale || ev.status !== "published" || (t.days > 1 ? Date.now() > first.getTime() : !nights.length);
         const why = ev.status === "cancelled" ? "Event cancelled" : t.left === 0 ? "Sold out" : soldOut ? "Not available" : "";
         qty[t.id] = 1;
-        return `<article class="ticket ${/vip/i.test(t.tier || "") ? "vip" : ""}" data-t="${esc(t.id)}">
-          <div><span class="tag">${esc(t.tier || "Ticket")} · ${t.days > 1 ? allLabel : "1 night"}</span><h3>${esc(t.name)}</h3>${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}
+        return `<article class="ticket ${/vip/i.test(t.tier || "") ? "vip" : ""} ${off ? "off" : ""}" data-t="${esc(t.id)}">
+          <div><span class="tag">${t.format === "livestream" ? "Livestream · " : ""}${esc(t.tier || "Ticket")} · ${t.days > 1 ? allLabel : "1 night"}</span><h3>${esc(t.name)}</h3>${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}
             ${(t.perks || []).length ? `<ul>${t.perks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
             ${t.closed_reason && !/sold out/i.test(t.closed_reason) && soldOut ? `<p class="muted small">${esc(t.closed_reason)}</p>` : ""}</div>
-          <div class="price"><strong>${HG.naira(t.price)}</strong><small>per person${t.tax ? ` + ${HG.naira(t.tax)} VAT` : ""}${HG.nairaAlt(t.price) ? " · " + HG.nairaAlt(t.price) : ""}</small>
+          <div class="price"><div data-price>${priceHtml(t, nights[0])}</div>
             ${saving > 0 ? `<span class="save">Save ${HG.naira(saving)} compared with ${t.days} day passes</span>` : ""}
             ${!soldOut && t.left !== undefined && t.left <= 20 ? `<span class="save">Only ${t.left} left</span>` : ""}</div>
           <div class="buy">
             ${t.days === 1 ? `<label class="sr" for="day-${esc(t.id)}">Night</label><select id="day-${esc(t.id)}" ${soldOut ? "disabled" : ""}>${ev.days.map((d) => {
               const ok = open(d) && nightLeft(t, d) > 0;
-              return `<option value="${d}" ${ok ? "" : "disabled"}>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}${!open(d) ? " (passed)" : nightLeft(t, d) <= 0 ? " (sold out)" : ""}</option>`;
+              return `<option value="${d}" ${ok ? "" : "disabled"}>${HG.dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}${!open(d) ? " (passed)" : nightLeft(t, d) <= 0 ? " (sold out)" : priceOn(t, d) === 0 ? " (free)" : ""}</option>`;
             }).join("")}</select>` : ""}
-            <div class="qty" role="group" aria-label="Quantity"><button type="button" data-q="-1" aria-label="Fewer" disabled>−</button><output>1</output><button type="button" data-q="1" aria-label="More" ${maxFor(t) <= 1 ? "disabled" : ""}>+</button></div>
+            <div class="qty" role="group" aria-label="Quantity"><button type="button" data-q="-1" aria-label="Fewer" disabled>−</button><output>1</output><button type="button" data-q="1" aria-label="More" ${off || maxFor(t) <= 1 ? "disabled" : ""}>+</button></div>
             <button class="btn btn-dark" type="button" data-add ${soldOut ? "disabled" : ""}>${soldOut ? why : "Add to Order"}</button>
           </div></article>`;
       }).join("");
       ev.tickets.filter((t) => t.days === 1).forEach((t) => {
         const sel = $("day-" + t.id); const firstOk = ev.days.find((d) => open(d) && nightLeft(t, d) > 0);
         if (sel && firstOk) sel.value = firstOk;
+        if (sel) sel.addEventListener("change", () => { sel.closest(".ticket").querySelector("[data-price]").innerHTML = priceHtml(t, sel.value); });
       });
 
       let lines = [];
@@ -246,24 +264,24 @@
       const taxTotal = () => lines.reduce((s, l) => s + l.qty * (l.unitTax || 0), 0);
       const total = () => subtotal() + taxTotal();
       const drawOrder = () => {
-        const tot = total(), tax = taxTotal();
+        const tot = total(), tax = taxTotal(), free = lines.length > 0 && tot === 0;
         $("orderBody").innerHTML = (lines.length ? `<div class="order-lines">${lines.map((l, i) => `
-            <div class="order-line"><span>${l.qty} × ${esc(l.name)}</span><strong>${HG.naira(l.qty * l.unitPrice)}</strong>
+            <div class="order-line"><span>${l.qty} × ${esc(l.name)}</span><strong>${money(l.qty * l.unitPrice)}</strong>
               <small>${l.day ? HG.dayLabel(l.day, { weekday: "long", day: "numeric", month: "long" }) : `${esc(range(ev))}, ${allLabel.toLowerCase()}`}</small>
               <button type="button" data-remove-line="${i}">Remove</button></div>`).join("")}</div>`
             : `<p class="order-empty">Choose a pass and press Add to Order.</p>`) + `
           ${tax ? `<div class="order-line order-tax"><span>Subtotal</span><strong>${HG.naira(subtotal())}</strong></div>
             <div class="order-line order-tax"><span>VAT</span><strong>${HG.naira(tax)}</strong></div>` : ""}
-          <div class="order-total"><span>Total</span><div><strong>${HG.naira(tot)}</strong>${tot && HG.nairaAlt(tot) ? `<small>${HG.nairaAlt(tot)}</small>` : ""}</div></div>
+          <div class="order-total"><span>Total</span><div><strong>${free ? "Free" : HG.naira(tot)}</strong>${tot && HG.nairaAlt(tot) ? `<small>${HG.nairaAlt(tot)}</small>` : ""}</div></div>
           <form id="buyerForm" novalidate>
             <label class="field"><span>Full name <em>*</em></span><input name="name" required autocomplete="name"></label>
             <label class="field"><span>Email <em>*</em></span><input name="email" type="email" required autocomplete="email"><span class="hint">Your tickets are sent here.</span></label>
             <label class="field"><span>Phone / WhatsApp <em>*</em></span><input name="phone" type="tel" required autocomplete="tel" placeholder="+234"></label>
-            ${methods.length ? `<label class="field"><span>Pay with <em>*</em></span><select name="payment" required>${methods.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label>` : ""}
+            ${methods.length && !free ? `<label class="field"><span>Pay with <em>*</em></span><select name="payment" required>${methods.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label>` : ""}
             <label class="check field"><input type="checkbox" name="consent" required><span>I agree to the event terms and to Hare &amp; Grouse contacting me about this order.</span></label>
-            <button class="btn btn-gold" ${lines.length ? "" : "disabled"}>Continue to Payment</button>
+            <button class="btn btn-gold" ${lines.length ? "" : "disabled"}>${free ? "Book Free Ticket" : "Continue to Payment"}</button>
             <p class="form-error" id="orderErr"></p>
-            <p class="secure">Payments are processed securely. Prices in Nigerian naira.</p>
+            <p class="secure">${free ? "No payment needed. Your tickets are emailed to you straight away." : "Payments are processed securely. Prices in Nigerian naira."}</p>
           </form>`;
         const me = HG.auth && HG.auth.user, bf = $("buyerForm");
         if (me) { bf.name.value = me.name || ""; bf.email.value = me.email || ""; bf.phone.value = me.phone || ""; }
@@ -284,7 +302,7 @@
           const day = t.days === 1 ? $("day-" + t.id).value : null;
           const same = lines.find((l) => l.ticket === t.id && l.day === day);
           if (same) same.qty = Math.min(maxFor(t), same.qty + qty[t.id]);
-          else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: t.price, unitTax: t.tax || 0 });
+          else lines.push({ ticket: t.id, name: t.name, day, qty: qty[t.id], unitPrice: priceOn(t, day), unitTax: taxOn(t, day) });
           drawOrder();
           HG.toast(`${qty[t.id]} × ${t.name} added`);
           if (window.innerWidth <= 1100) $("order").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -301,23 +319,25 @@
         err.textContent = "";
         if (!lines.length) { err.textContent = "Add at least one pass to your order."; return; }
         if (!HG.validate(form)) { err.textContent = "Please complete the highlighted fields."; return; }
-        const btn = form.querySelector("button.btn"); btn.disabled = true; btn.textContent = "Please wait…";
+        const free = total() === 0;
+        const btn = form.querySelector("button.btn"), label = btn.textContent; btn.disabled = true; btn.textContent = "Please wait…";
         const buyer = HG.formData(form);
         if (live) {
-          if (!methods.length) { err.textContent = "Ticket sales open shortly. Please check back soon."; btn.disabled = false; btn.textContent = "Continue to Payment"; return; }
+          if (!methods.length && !free) { err.textContent = "Ticket sales open shortly. Please check back soon."; btn.disabled = false; btn.textContent = label; return; }
           try {
             const res = await HG.http("/api/v2/hg/checkout", { method: "POST", body: {
               tickets: lines.map((l) => ({ event: ev.id, ticket: l.ticket, day: l.day, qty: l.qty })),
               buyer: { name: buyer.name, email: buyer.email, phone: buyer.phone },
-              payment: buyer.payment, return_url: HG.orderPage()
+              payment: free ? "free" : buyer.payment, return_url: HG.orderPage()
             } });
             if (res.access_token) HG.auth.set(res.access_token, { ...res.user, phone: buyer.phone });
             localStorage.setItem("hg_last_order", res.order.code);
+            if (res.order.payment === "free" && res.order.payment_status === "paid") sessionStorage.setItem("hg_free_booked", res.order.code); // confetti on the order page, once
             try { if (!(await HG.followPayment(res.next))) location.href = HG.orderPage(res.order.code); }
             catch (x) { location.href = HG.orderPage(res.order.code) + "&payment=failed&message=" + encodeURIComponent(x.message); }
           } catch (x) {
             err.innerHTML = esc(x.message) + (/already an account/i.test(x.message) ? ` <a class="link" href="account.html?next=${encodeURIComponent("events.html?e=" + ev.id)}">Sign in</a>` : "");
-            btn.disabled = false; btn.textContent = "Continue to Payment";
+            btn.disabled = false; btn.textContent = label;
           }
           return;
         }

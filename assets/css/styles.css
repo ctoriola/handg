@@ -743,6 +743,7 @@ section { padding: 72px 0; }
 .ticket { display: grid; grid-template-columns: 1fr auto; gap: 18px 28px; border: 1px solid var(--line); background: #fff; padding: 28px; position: relative; }
 .ticket::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--line); }
 .ticket.vip::before { background: var(--gold); }
+.ticket.off { opacity: .5; filter: grayscale(1); background: #f1f1ef; }
 .ticket .tag { display: inline-block; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; padding: 4px 9px; background: var(--cream); color: var(--green); margin-bottom: 10px; font-weight: 500; }
 .ticket.vip .tag { background: var(--green); color: var(--gold); }
 .ticket h3 { font-size: 28px; }
