@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch Online | Hare &amp; Grouse</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#031706">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <style>
+    .stage { position: relative; background: #000; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; margin: 24px 0 12px; }
+    .stage mux-player { width: 100%; height: 100%; --media-object-fit: contain; }
+    .stage .slate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; padding: 24px; background: #031706 center / cover no-repeat; }
+    .stage .slate::before { content: ""; position: absolute; inset: 0; background: rgba(3, 23, 6, .72); }
+    .stage .slate > * { position: relative; }
+    .stage .slate h2 { font-family: "Cormorant Garamond", serif; font-weight: 500; font-size: clamp(26px, 4vw, 40px); margin: 0 0 10px; }
+    .stage .slate p { color: #d9dfd9; max-width: 520px; margin: 0 0 18px; }
+    .watermark { position: absolute; z-index: 5; pointer-events: none; color: rgba(255, 255, 255, .45); font: 500 13px/1.2 Jost, sans-serif; letter-spacing: .04em; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: top 1.2s, left 1.2s; user-select: none; }
+    .live-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: #b3261e; padding: 4px 10px; border-radius: 2px; }
+    .live-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+    .watch-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .replays { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .countdown { font-family: "Cormorant Garamond", serif; font-size: 34px; letter-spacing: .04em; margin-bottom: 14px; }
+  </style>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <div id="hg-header"></div>
+
+  <main>
+    <section class="cream page-pad">
+      <div class="wrap">
+        <p class="crumbs"><a href="index.html">Home</a> / <a href="events.html">Events</a> / Watch online</p>
+        <div id="watch"><p class="muted">Loading…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hg-footer"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/auction-data.js"></script>
+  <script src="assets/js/backend.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    /*
+     * Hare & Grouse livestream watch page: watch.html?e=<event>.
+     * Plays only for a signed-in account with a confirmed livestream pass. The backend gives a short,
+     * signed token for one playback; this page checks in every ~30 s, which keeps the one-screen limit,
+     * switches to the camera on air, and stops if the pass is cancelled or another screen takes over.
+     */
+    document.addEventListener("hg:ready", async () => {
+      const $ = (id) => document.getElementById(id);
+      const root = $("watch");
+      const slug = new URLSearchParams(location.search).get("e") || "";
+      const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const night = (d, opts) => new Date(d + "T12:00:00+01:00").toLocaleDateString("en-GB", Object.assign({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" }, opts || {}));
+      const when = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
+      const api = "/api/v2/hg/stream/" + encodeURIComponent(slug);
+      let ev = null, st = null, session = null, beat = null, poll = null, tick = null, mark = null, player = null, current = null;
+
+      if (!slug) { root.innerHTML = `<div class="no-results"><h2>No event chosen</h2><p class="muted"><a class="link" href="events.html">See our events</a></p></div>`; return; }
+      if (!HG.auth.user) {
+        root.innerHTML = `<div class="no-results"><h2>Sign in to watch</h2>
+          <p class="muted">Sign in with the email you used to buy your livestream pass. <a class="link" href="account.html?next=${encodeURIComponent("watch.html?e=" + slug)}">Sign in</a></p></div>`;
+        return;
+      }
+
+      async function load() {
+        try { const r = await HG.http(api); ev = r.event; st = r.stream; }
+        catch (x) { root.innerHTML = `<div class="no-results"><h2>We couldn't open this livestream</h2><p class="muted">${esc(x.message)}</p></div>`; return; }
+        if (!session) draw();
+      }
+
+      // ---------- the page around the player ----------
+      function draw() {
+        clearInterval(tick); clearTimeout(poll);
+        const me = HG.auth.user.email;
+        let slate = "", extra = "";
+        if (!st.enabled) {
+          slate = `<h2>The livestream isn't available</h2><p>Please check back later, or contact us if you have a pass.</p>`;
+        } else if (!st.has_pass) {
+          slate = `<h2>You don't have a livestream pass</h2><p>We couldn't find a confirmed livestream pass for ${esc(me)}. If you bought one with another email, sign in with that email.</p>
+            <a class="btn btn-gold" href="${esc(ev.tickets_url)}">Buy a Livestream Pass</a>`;
+        } else if (st.live) {
+          slate = `<span class="live-badge">Live</span><h2 style="margin-top:14px">${esc(ev.title)} is live</h2><p>Tap to start watching. Sound on.</p>
+            <button class="btn btn-gold" data-play="live">Watch Live</button>`;
+        } else if (st.on_air && !st.tonight_in_pass) {
+          slate = `<h2>The livestream is on, but not for your pass</h2><p>Your pass is for ${st.nights.map((n) => night(n)).join(", ")}.</p>`;
+        } else if (st.starts_at) {
+          slate = `<h2>${st.tonight_in_pass ? "Tonight's livestream starts soon" : "Your next livestream"}</h2><div class="countdown" id="countdown"></div>
+            <p>${esc(when(st.starts_at))} (Lagos time). Keep this page open: the stream starts here by itself.</p>`;
+        } else {
+          slate = `<h2>No livestream right now</h2><p>${st.replays.length ? "Watch a replay below." : "Your pass's nights have passed."}</p>`;
+        }
+        if (st.replays.length) {
+          extra = `<h3 class="serif-h" style="margin-top:28px">Replays</h3><div class="replays">${st.replays.map((r) =>
+            `<button class="btn btn-outline" data-play="replay" data-night="${esc(r.night)}">${esc(night(r.night, { weekday: "short" }))}</button>`).join("")}</div>
+            <p class="small muted">Each replay is available until ${st.replays.map((r) => esc(when(r.until))).join("; ")}.</p>`;
+        }
+        root.innerHTML = `
+          <div class="watch-bar"><div><span class="eyebrow">${esc(ev.presenter || "Hare & Grouse")} · Livestream</span><h1 class="page-title" style="margin:6px 0 0">${esc(ev.title)}</h1></div>
+            <span class="muted small">Signed in as ${esc(me)}</span></div>
+          ${st.notice ? `<p class="notice" style="margin-top:12px">${esc(st.notice)}</p>` : ""}
+          <div class="stage" id="stage"><div class="slate" style="${ev.poster ? `background-image:url('${esc(ev.poster)}')` : ""}">${slate}</div></div>
+          <p class="small muted">Your pass plays on one screen at a time and is for your own viewing. Need help? Reply to your ticket email or message us on WhatsApp.</p>
+          ${extra}`;
+        if ($("countdown")) {
+          const show = () => {
+            const s = Math.max(0, Math.floor((new Date(st.starts_at) - Date.now()) / 1000));
+            $("countdown").textContent = s > 86400 ? `${Math.floor(s / 86400)} days` : `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+          };
+          show(); tick = setInterval(show, 1000);
+        }
+        // Waiting for the camera: look again every 30 seconds.
+        if (st.enabled && st.has_pass && !st.live) poll = setTimeout(load, 30000);
+      }
+
+      root.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-play]");
+        if (b) start(b.dataset.play, b.dataset.night || null, b);
+        if (e.target.closest("[data-stop]")) stop(true);
+      });
+
+      // ---------- playing ----------
+      async function start(mode, n, btn) {
+        if (btn) btn.disabled = true;
+        let p;
+        try { p = await HG.http(api + "/play", { method: "POST", body: { mode, night: n } }); }
+        catch (x) { HG.toast ? HG.toast(x.message) : alert(x.message); if (btn) btn.disabled = false; return load(); }
+        await muxReady();
+        session = p.session; current = p.playback_id;
+        clearInterval(tick); clearTimeout(poll);
+        $("stage").innerHTML = `<mux-player id="player" stream-type="${mode === "live" ? "live" : "on-demand"}" playback-id="${esc(p.playback_id)}"
+            playback-token="${esc(p.token)}" accent-color="#c9a45c" autoplay metadata-video-title="${esc(ev.title)}"></mux-player>
+          ${st.watermark ? `<div class="watermark" id="wm">${esc(st.watermark)}</div>` : ""}`;
+        player = $("player");
+        player.addEventListener("error", () => heartbeat(true));
+        document.querySelector(".slate")?.remove();
+        root.querySelector(".watch-bar").insertAdjacentHTML("beforeend", `<button class="btn btn-outline" data-stop>Stop Watching</button>`);
+        moveMark(); mark = setInterval(moveMark, 20000);
+        beat = setInterval(heartbeat, (st.heartbeat_seconds || 30) * 1000);
+      }
+
+      async function heartbeat(afterError) {
+        if (!session) return;
+        try {
+          const p = await HG.http(api + "/heartbeat", { method: "POST", body: { session } });
+          // Another camera went on air, or the player failed: load the new playback with a fresh token.
+          if (player && (p.playback_id !== current || afterError === true)) {
+            current = p.playback_id;
+            player.setAttribute("playback-token", p.token);
+            player.setAttribute("playback-id", p.playback_id);
+          }
+        } catch (x) {
+          if (x.status === 409 || x.status === 401) { stop(false); showEnded(x.message); }
+          // Otherwise (no connection for a moment) keep playing and try again at the next check-in.
+        }
+      }
+
+      function stop(tellServer) {
+        clearInterval(beat); clearInterval(mark);
+        if (tellServer && session) HG.http(api + "/stop", { method: "POST", body: { session } }).catch(() => {});
+        session = null; player = null;
+        if (tellServer) load();
+      }
+
+      function showEnded(message) {
+        $("stage").innerHTML = `<div class="slate"><h2>Playback stopped</h2><p>${esc(message)}</p><button class="btn btn-gold" onclick="location.reload()">Reload</button></div>`;
+        root.querySelector("[data-stop]")?.remove();
+      }
+
+      // The watermark moves around so it can't be cropped out of a recording.
+      function moveMark() {
+        const w = $("wm"); if (!w) return;
+        w.style.top = (8 + Math.random() * 75) + "%"; w.style.left = (4 + Math.random() * 60) + "%";
+      }
+
+      function muxReady() {
+        if (window.customElements && customElements.get("mux-player")) return Promise.resolve();
+        return new Promise((ok, fail) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/@mux/mux-player"; s.onload = () => customElements.whenDefined("mux-player").then(ok); s.onerror = fail;
+          document.head.appendChild(s);
+        });
+      }
+
+      window.addEventListener("pagehide", () => { if (session) HG.http(api + "/stop", { method: "POST", body: { session } }).catch(() => {}); });
+      load();
+    });
+  </script>
+</body>
+</html>

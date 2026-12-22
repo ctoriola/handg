@@ -37,6 +37,7 @@
   <script src="assets/js/backend.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/api.js"></script>
+  <script src="assets/js/confetti.js"></script>
   <script>
     document.addEventListener("hg:ready", async () => {
       const $ = (id) => document.getElementById(id);
@@ -72,7 +73,9 @@
 
       function draw(o, next) {
         const paid = o.payment_status === "paid", cancelled = o.status === "cancelled";
+        const free = o.payment === "free";
         const headline = cancelled ? "This order has been cancelled"
+          : paid && free ? `Merry Christmas! Your free ticket${(o.passes || []).length > 1 ? "s are" : " is"} booked.`
           : paid ? "Thank you. Your payment has been received."
           : next.action === "bank_transfer" ? "Your order is reserved"
           : next.action === "awaiting_confirmation" ? "Thank you. We're confirming your transfer."
@@ -80,7 +83,9 @@
         const sub = cancelled ? "Unpaid orders are released after a while so others can buy the work. Contact us if you'd still like it."
           : paid && o.items.every((i) => /^ticket-/.test(i.id || "")) ? "Your tickets are below and in your email. We look forward to seeing you."
           : paid ? "We'll be in touch to arrange delivery. A confirmation has been emailed to you."
-          : next.action === "bank_transfer" ? `Transfer ${HG.ngn(next.amount_ngn)} to the account below. We hold your order for ${next.hold_hours} hours.`
+          : next.action === "bank_transfer" ? `Transfer ${HG.ngn(next.amount_ngn)} to the account below. ${next.pay_by
+              ? `We're holding your order until ${new Date(next.pay_by).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" })}.`
+              : `We hold your order for ${next.hold_hours} hours.`}`
           : next.action === "awaiting_confirmation" ? "We'll email you as soon as the payment is confirmed, usually within one working day."
           : o.auction ? `Your auction invoice. Please pay by ${new Date(o.auction.pay_by).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.`
           : "Complete your payment to secure your order. Unpaid orders are released after an hour.";
@@ -116,25 +121,34 @@
                   <h3 class="serif-h">Your tickets</h3>
                   ${o.passes.some((p) => p.qr)
                     ? `<p class="muted small">One code per person, per night: show it at the door on your phone or printed. We've emailed them to you too. <a class="link" href="${esc(o.tickets_url)}" target="_blank" rel="noopener">Open your tickets to print</a></p>`
+                    : o.passes.some((p) => p.watch_url) ? ""
                     : `<p class="muted small">Your tickets appear here, and are emailed to you, as soon as your payment is confirmed.</p>`}
+                  ${o.passes.some((p) => p.watch_url)
+                    ? `<p class="muted small">Livestream passes are watched online, signed in with this account, on one screen at a time. <a class="btn btn-dark" style="margin-top:10px" href="${esc(o.passes.find((p) => p.watch_url).watch_url)}">Watch Online</a></p>` : ""}
                   <div class="tix-grid">${o.passes.map((p) => `
                     <div class="tix ${p.status === "cancelled" ? "void" : ""}">${p.qr || ""}
                       <div><strong>${esc(p.ticket)}</strong><br>${esc(nightLabel(p.night))}<br>${esc(p.guest)}${p.note ? ` <span class="muted">(${esc(p.note)})</span>` : ""}<br>
-                        ${p.qr ? `<code>${esc(p.code)}</code>` : ""}${p.status === "cancelled" ? `<br><span class="muted small">Cancelled</span>` : p.checked_in ? `<br><span class="muted small">Checked in</span>` : ""}</div>
+                        ${p.online ? `<span class="muted small">Livestream</span>` : ""}${p.qr ? `<code>${esc(p.code)}</code>` : ""}${p.status === "cancelled" ? `<br><span class="muted small">Cancelled</span>` : p.checked_in ? `<br><span class="muted small">Checked in</span>` : ""}</div>
                     </div>`).join("")}</div>
                 </div>` : ""}
               ${paid || cancelled || next.action === "awaiting_confirmation" ? `<p><a class="btn btn-outline" href="shop.html">Continue Browsing</a></p>` : ""}
             </div>
             <aside class="co-summary">
               <h3>Order summary</h3>
-              ${o.items.map((i) => `<div class="bag-item">${i.img ? `<img src="${esc(i.img)}" alt="">` : "<span></span>"}<div>${i.id && !/^ticket-/.test(i.id) ? `<a href="product.html?id=${esc(i.id)}">${esc(i.name)}</a>` : esc(i.name)}<p class="muted">Qty ${i.qty}</p></div><strong>${HG.ngn(i.price)}</strong></div>`).join("")}
+              ${o.items.map((i) => `<div class="bag-item">${i.img ? `<img src="${esc(i.img)}" alt="">` : "<span></span>"}<div>${i.id && !/^ticket-/.test(i.id) ? `<a href="product.html?id=${esc(i.id)}">${esc(i.name)}</a>` : esc(i.name)}<p class="muted">Qty ${i.qty}</p></div><strong>${i.price ? HG.ngn(i.price) : "Free"}</strong></div>`).join("")}
               ${o.shipping ? `<div class="sum"><span>Delivery</span><span>${HG.ngn(o.shipping)}</span></div>` : ""}
               ${o.tax ? `<div class="sum"><span>Tax</span><span>${HG.ngn(o.tax)}</span></div>` : ""}
-              <div class="sum" style="margin-top:12px"><span>Total</span><strong>${HG.ngn(o.total)}</strong></div>
+              <div class="sum" style="margin-top:12px"><span>Total</span><strong>${o.total ? HG.ngn(o.total) : "Free"}</strong></div>
               ${o.notes ? `<p class="small muted" style="white-space:pre-line">${esc(o.notes)}</p>` : ""}
               ${o.address && o.address.address ? `<p class="small muted">Deliver to: ${esc([o.address.address, o.address.city, o.address.state, o.address.country].filter(Boolean).join(", "))}</p>` : ""}
             </aside>
           </div>`;
+
+        // Just booked a free ticket (events.html): Christmas confetti, once.
+        if (paid && free && sessionStorage.getItem("hg_free_booked") === o.code) {
+          sessionStorage.removeItem("hg_free_booked");
+          HG.christmasConfetti();
+        }
 
         $("trForm")?.addEventListener("submit", async (e) => {
           e.preventDefault();
