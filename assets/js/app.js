@@ -4,6 +4,33 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
+  /* ---------- loading placeholders ----------
+     While the backend's works, tickets and sales load, their spaces show shimmering shapes
+     of what is coming. Each page replaces them when it fills the space (innerHTML), and any
+     left over are removed shortly after hg:ready (end of this file). */
+  const skel = {
+    card: () => `<div class="card skel" aria-hidden="true"><div class="card-img skel-box"></div><div class="skel-line w70"></div><div class="skel-line w45"></div><div class="skel-line w30"></div></div>`,
+    artist: () => `<div class="skel skel-artist" aria-hidden="true"><div class="skel-box"></div><div class="skel-line w60"></div></div>`,
+    ticket: () => `<div class="skel skel-ticket" aria-hidden="true"><div><div class="skel-line w55"></div><div class="skel-line w35"></div></div><div class="skel-box"></div></div>`,
+    sale: () => `<div class="skel skel-sale" aria-hidden="true"><div class="skel-box"></div><div><div class="skel-line w30"></div><div class="skel-line w70 tall"></div><div class="skel-line w50"></div></div></div>`,
+    pdp: () => `<div class="skel skel-pdp" aria-hidden="true"><div class="skel-box"></div><div><div class="skel-line w40"></div><div class="skel-line w80 tall"></div><div class="skel-line w30"></div><div class="skel-line w100"></div><div class="skel-line w90"></div><div class="skel-box skel-btn"></div></div></div>`,
+    facts: () => `<div class="skel skel-facts" aria-hidden="true"><div class="skel-line w80"></div><div class="skel-line w60"></div><div class="skel-line w70"></div></div>`,
+    panel: () => `<div class="skel skel-panel" aria-hidden="true"><div class="skel-line w50 tall"></div><div class="skel-line w80"></div><div class="skel-line w60"></div><div class="skel-box skel-btn"></div></div>`
+  };
+  const SKELETONS = {
+    "#newRail": ["card", 4], "#watchRail": ["card", 4], "#bandLots": ["card", 3], "#artistGrid": ["artist", 4],
+    "#results": ["card", 8], "#similar": ["card", 4], "#pdp": ["pdp", 1], "#lots": ["card", 6], "#panel": ["sale", 2],
+    "#ticketList": ["ticket", 3], "#evFacts": ["facts", 1], "#bidPanel": ["panel", 1], "#orders": ["panel", 1]
+  };
+  if (HG.backend && HG.backend.url) {
+    document.documentElement.classList.add("hg-loading"); // styles.css: empty titles and prices shimmer until hg:ready
+    setTimeout(() => document.documentElement.classList.remove("hg-loading"), 15000);
+  }
+  if (HG.backend && HG.backend.url) Object.keys(SKELETONS).forEach((sel) => {
+    const el = $(sel), [kind, n] = SKELETONS[sel];
+    if (el && !el.children.length && !el.textContent.trim()) el.innerHTML = Array.from({ length: n }, skel[kind]).join("");
+  });
+
   /* ---------- storage helpers (safe in private mode) ---------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem("hg_" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -394,6 +421,10 @@
     renderBag();
     $("#fxNote").textContent = HG.fxNote();
     $("#currency").title = HG.fxNote();
+    HG.ready = true; // for scripts that start after this point (preloader.js)
     document.dispatchEvent(new Event("hg:ready"));
+    document.documentElement.classList.remove("hg-loading");
+    // Loading placeholders a page didn't replace (no data for that section): fade them away.
+    setTimeout(() => $$(".skel").forEach((s) => s.remove()), 8000);
   });
 })();

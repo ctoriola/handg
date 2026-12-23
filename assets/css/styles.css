@@ -1007,3 +1007,83 @@ html:not(.hg-js) body::after {
   opacity: 0; animation: hg-nojs 0s 6s forwards;
 }
 @keyframes hg-nojs { to { opacity: 1; } }
+
+/* ---------- Preloader: the logo animation, first page of a visit (assets/js/preloader.js) ---------- */
+/* The video and still have a white background, multiplied onto the cream: white vanishes into it
+   exactly and the gold comes out as in the original, whatever the phone's colour handling. */
+html.hg-pre::before {
+  content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10000; background: #F9F4F1;
+  animation: hg-pre-safety .5s ease 4.5s forwards; /* never stays if preloader.js can't run */
+}
+html.hg-pre.hg-pre-ready::before { display: none; }
+@keyframes hg-pre-safety { to { opacity: 0; visibility: hidden; } }
+.hg-preloader {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10001; background: #F9F4F1; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+  transition: opacity .75s cubic-bezier(.4, 0, .2, 1), visibility .75s;
+  animation: hg-pre-safety .5s ease 7s forwards;
+}
+.hg-preloader video, .hg-preloader img {
+  width: 300px; max-width: 66vw; height: auto; display: block; mix-blend-mode: multiply;
+  transition: transform 1s cubic-bezier(.2, .7, .2, 1), opacity .6s ease;
+}
+.hg-preloader img { animation: hg-pre-in .6s ease both; }
+@keyframes hg-pre-in { from { opacity: 0; transform: translateY(6px); } }
+.hg-pre-bar { width: 132px; height: 1px; background: rgba(205, 154, 73, .22); overflow: hidden; }
+.hg-pre-bar i { display: block; height: 100%; background: #CD9A49; transform: scaleX(0); transform-origin: left; transition: transform 2.2s cubic-bezier(.3, .6, .25, 1); }
+.hg-preloader.go .hg-pre-bar i { transform: scaleX(.82); }
+.hg-preloader.done .hg-pre-bar i { transform: scaleX(1); transition-duration: .3s; }
+.hg-preloader.out { opacity: 0; visibility: hidden; }
+.hg-preloader.out video, .hg-preloader.out img { transform: scale(.96); opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .hg-preloader, .hg-preloader video, .hg-preloader img { transition-duration: .2s; animation-duration: .2s; }
+}
+
+/* ---------- Loading placeholders for backend content (app.js "loading placeholders") ---------- */
+.skel-box, .skel-line {
+  background: linear-gradient(100deg, #efe9df 30%, #f8f4ee 50%, #efe9df 70%);
+  background-size: 300% 100%; animation: hg-shimmer 1.6s ease-in-out infinite; border-radius: 2px;
+}
+@keyframes hg-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.skel-line { height: 11px; margin-top: 12px; }
+.skel-line.tall { height: 22px; }
+.w30 { width: 30%; } .w35 { width: 35%; } .w40 { width: 40%; } .w45 { width: 45%; } .w50 { width: 50%; } .w55 { width: 55%; }
+.w60 { width: 60%; } .w70 { width: 70%; } .w80 { width: 80%; } .w90 { width: 90%; } .w100 { width: 100%; }
+.skel { pointer-events: none; animation: hg-skel-in .4s ease both; }
+@keyframes hg-skel-in { from { opacity: 0; } }
+.card.skel .card-img.skel-box { background: linear-gradient(100deg, #efe9df 30%, #f8f4ee 50%, #efe9df 70%); background-size: 300% 100%; }
+.card.skel .skel-line:first-of-type { margin-top: 16px; }
+.skel-artist { text-align: center; }
+.skel-artist .skel-box { aspect-ratio: 1; border-radius: 50%; width: 78%; margin: 0 auto 16px; }
+.skel-artist .skel-line { margin: 0 auto; }
+.skel-ticket { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.skel-ticket > div:first-child { flex: 1; }
+.skel-ticket > .skel-box { width: 128px; height: 44px; flex: none; }
+.skel-sale { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 32px; align-items: center; margin-bottom: 40px; }
+.skel-sale > .skel-box { aspect-ratio: 4 / 3; }
+.skel-pdp { display: contents; }
+.skel-pdp > .skel-box { aspect-ratio: 1; }
+.skel-btn { height: 48px; margin-top: 28px; }
+.skel-facts .skel-line, .event-hero .skel-line {
+  background: linear-gradient(100deg, rgba(255,255,255,.10) 30%, rgba(255,255,255,.20) 50%, rgba(255,255,255,.10) 70%); background-size: 300% 100%;
+}
+.skel-facts { grid-column: 1 / -1; min-width: min(420px, 70vw); }
+.skel-facts .skel-line:first-child { margin-top: 0; }
+/* posters and lot photos waiting for their image */
+.poster img:not([src]), #lotImg:not([src]) {
+  background: linear-gradient(100deg, rgba(205,154,73,.10) 30%, rgba(205,154,73,.22) 50%, rgba(205,154,73,.10) 70%);
+  background-size: 300% 100%; animation: hg-shimmer 1.6s ease-in-out infinite;
+}
+@media (max-width: 700px) { .skel-sale { grid-template-columns: 1fr; gap: 16px; } }
+@media (prefers-reduced-motion: reduce) { .skel-box, .skel-line, .poster img:not([src]), #lotImg:not([src]) { animation: none; } }
+/* titles, dates and prices the backend fills in: a shimmering bar until the data arrives */
+html.hg-loading :is(#lotTitle, #saleTitle, #bandTitle, #evTitle, #lotArtist, #lotEst, #evWhen, #saleIntro, #evFrom, #evSummary, #intro):empty {
+  display: block; height: .9em; width: min(340px, 70%); border-radius: 2px; margin-bottom: .5em;
+  background: linear-gradient(100deg, rgba(128,120,100,.14) 30%, rgba(128,120,100,.06) 50%, rgba(128,120,100,.14) 70%);
+  background-size: 300% 100%; animation: hg-shimmer 1.6s ease-in-out infinite;
+}
+html.hg-loading :is(#lotTitle, #saleTitle, #bandTitle, #evTitle):empty { height: 1em; width: min(420px, 80%); }
+html.hg-loading :is(.event-hero, .band) :is(#bandTitle, #evTitle, #evWhen, #evFrom, #evSummary):empty {
+  background: linear-gradient(100deg, rgba(255,255,255,.08) 30%, rgba(255,255,255,.18) 50%, rgba(255,255,255,.08) 70%); background-size: 300% 100%;
+}
+@media (prefers-reduced-motion: reduce) { html.hg-loading :is(#lotTitle, #saleTitle, #bandTitle, #evTitle, #lotArtist, #lotEst, #evWhen, #saleIntro, #evFrom, #evSummary, #intro):empty { animation: none; } }

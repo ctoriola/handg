@@ -56,6 +56,11 @@ For real sales, use **Supabase**. `docs/auction-supabase.sql` creates the tables
 - The Visit section in `index.html` needs the gallery's full street address and opening hours.
 - `assets/photos/`: stock photos from Unsplash. Replace them with photographs of the real works.
 
+## Preloader and loading placeholders
+- On the first page of a visit, the logo animation plays (about 2 seconds), then the page fades in. It shows once per browser tab and is skipped with a tap or key press. People who ask their phone for less motion or data saving see the still logo instead.
+- The animation is `assets/video/preloader.mp4` and `.webm`, made from the brand's logo video: trimmed, sped up and silent, on a white background that blends into the cream. `preloader-end.webp` is its last frame. The logic is in `assets/js/preloader.js`.
+- While the backend's works, tickets and sales load, their spaces show shimmering placeholders. These are set in the "loading placeholders" block at the top of `assets/js/app.js`.
+
 ## Run locally
 ```
 python3 -m http.server 8000
