@@ -22,7 +22,7 @@
   // On this computer, localStorage "hg_api_url" can point the site at another backend for testing.
   let localOverride = null;
   try { localOverride = isLocal ? localStorage.getItem("hg_api_url") : null; } catch (e) {}
-  const API = (window.HG_API_URL ?? localOverride ?? (isLocal ? LOCAL_API : PRODUCTION_API)).replace(/\/+$/, "");
+  const API = (window.HG_API_URL != null ? window.HG_API_URL : localOverride != null ? localOverride : (isLocal ? LOCAL_API : PRODUCTION_API)).replace(/\/+$/, "");
 
   const CACHE_KEY = "hg_catalogue_v1";
   const TIMEOUT_MS = 8000;

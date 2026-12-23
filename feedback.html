@@ -13,19 +13,21 @@
   <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>try{if(!sessionStorage.getItem("hg_pre"))document.documentElement.className+=" hg-pre"}catch(e){}</script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<script src="assets/js/preloader.js"></script>
   <div id="hg-header"></div>
 
   <main>
     <section class="event-hero fb-hero" style="padding:0">
       <img class="band-mono" src="assets/img/monogram-white.png" alt="">
       <div class="wrap">
-        <figure class="poster" style="margin:0"><img id="fbPoster" alt="Event poster" fetchpriority="high"><!-- src is set once the event loads --></figure>
+        <figure class="poster" style="margin:0"><img id="fbPoster" alt="" fetchpriority="high"><!-- src is set once the event loads --></figure>
         <div>
           <span class="eyebrow">Guest Feedback</span>
           <h1 id="fbTitle">How was your Night in 1960?</h1>
@@ -152,7 +154,7 @@
     // that is on now or ended most recently, falling back to A Night in 1960.
     document.addEventListener("hg:ready", async () => {
       const $ = (id) => document.getElementById(id);
-      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const DEFAULT_EVENT = "a-night-in-1960";
       const started = (e) => e.days && e.days.length && Date.now() >= HG.eventStart(e.days[0], e.startTime).getTime();
 
@@ -188,7 +190,7 @@
         document.querySelector('[name="dressed"]').closest(".field").remove();
       }
       // Without a poster from the admin, show the gallery's own copy.
-      if (!$("fbPoster").getAttribute("src")) $("fbPoster").src = "assets/photos/event-night-in-1960.jpg";
+      if (!$("fbPoster").getAttribute("src")) { $("fbPoster").src = "assets/photos/event-night-in-1960.jpg"; $("fbPoster").alt = "Event poster"; }
 
       // ---------- ratings ----------
       const words = ["", "Disappointing", "Not great", "Good", "Great", "Unforgettable"];

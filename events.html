@@ -16,19 +16,21 @@
   <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>try{if(!sessionStorage.getItem("hg_pre"))document.documentElement.className+=" hg-pre"}catch(e){}</script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<script src="assets/js/preloader.js"></script>
   <div id="hg-header"></div>
 
   <main>
     <section class="event-hero ev-page-hero" id="evHero" style="padding:0">
       <img class="band-mono" src="assets/img/monogram-white.png" alt="">
       <div class="wrap">
-        <figure class="poster" style="margin:0"><img id="poster" alt="Event poster" fetchpriority="high"><!-- src is set from the admin once the event loads --></figure>
+        <figure class="poster" style="margin:0"><img id="poster" alt="" fetchpriority="high"><!-- src is set from the admin once the event loads --></figure>
         <div>
           <span class="eyebrow">Upcoming Event</span>
           <h1 id="evTitle">A Night in 1960</h1>
@@ -120,7 +122,7 @@
     // events.html lists upcoming events; events.html?e=<id> shows one.
     document.addEventListener("hg:ready", async () => {
       const $ = (id) => document.getElementById(id);
-      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const want = new URLSearchParams(location.search).get("e");
       const time = (t = "17:00") => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`; };
       const poster = (e) => HG.img(e.poster || `event-${e.id}.jpg`); // admin uploads are resized (data.js)
@@ -266,7 +268,7 @@
       const priceKey = (t) => (t.format === "livestream" ? "stream:" : "") + t.tier;
       ev.tickets.filter((t) => t.days === 1).forEach((t) => { if (!(priceKey(t) in dayPrice)) dayPrice[priceKey(t)] = t.price; });
       const qty = {};
-      const maxFor = (t) => Math.max(1, Math.min(t.max_per_order || 10, t.left ?? Infinity));
+      const maxFor = (t) => Math.max(1, Math.min(t.max_per_order || 10, (t.left == null ? Infinity : t.left)));
       if (!ev.tickets.length) $("ticketList").innerHTML = `<p class="muted">Tickets aren't on sale yet.</p>`;
       else $("ticketList").innerHTML = ev.tickets.map((t) => {
         const saving = t.days > 1 && dayPrice[priceKey(t)] ? dayPrice[priceKey(t)] * t.days - t.price : 0;
@@ -391,8 +393,8 @@
           lines = [];
           HG.formDone(form, { title: "Order received", ref: res.ref, local: res.local,
             text: `${summary}. Total ${HG.naira(tot)}. We'll email ${buyer.email} with payment details and your tickets.` });
-          $("orderBody").querySelector(".order-lines")?.remove();
-          $("orderBody").querySelector(".order-total")?.remove();
+          $("orderBody").querySelectorAll(".order-lines").forEach((el) => el.remove());
+          $("orderBody").querySelectorAll(".order-total").forEach((el) => el.remove());
         } catch (x) {
           err.textContent = x.message || "Something went wrong. Please try again.";
           btn.disabled = false; btn.textContent = "Continue to Payment";

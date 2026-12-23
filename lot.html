@@ -12,19 +12,21 @@
   <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>try{if(!sessionStorage.getItem("hg_pre"))document.documentElement.className+=" hg-pre"}catch(e){}</script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<script src="assets/js/preloader.js"></script>
   <div id="hg-header"></div>
 
   <main class="wrap">
     <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
     <div class="lot-page">
       <div class="lot-media">
-        <div class="main-img" id="mainImg"><img id="lotImg" src="" alt=""></div>
+        <div class="main-img" id="mainImg"><img id="lotImg" alt=""></div>
         <div class="lot-nav" id="lotNav"></div>
       </div>
 
@@ -161,7 +163,7 @@
             : !r.sold ? `<button class="btn btn-outline" style="border-color:var(--gold);color:var(--gold)" id="offerBtn">Make a Post-Sale Offer</button>` : "";
           $("bidPanel").innerHTML = `<div class="bp-result"><small style="color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-size:11px">Lot closed ${A.date(lot.endsAt)}</small>
             <h3>${head}</h3><p>${body}</p>${payBtn}</div>`;
-          $("offerBtn")?.addEventListener("click", () => askSpecialist("Post-sale offer"));
+          if ($("offerBtn")) $("offerBtn").addEventListener("click", () => askSpecialist("Post-sale offer"));
           return;
         }
 

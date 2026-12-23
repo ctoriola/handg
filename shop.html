@@ -13,12 +13,14 @@
   <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>try{if(!sessionStorage.getItem("hg_pre"))document.documentElement.className+=" hg-pre"}catch(e){}</script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<script src="assets/js/preloader.js"></script>
   <div id="hg-header"></div>
 
   <main class="wrap">
@@ -137,8 +139,8 @@
         if (state.fav) list = list.filter(p => HG.favs.has(p.id));
         if (state.min) list = list.filter(p => p.price && HG.convert(p.price) >= +state.min);
         if (state.max) list = list.filter(p => p.price && HG.convert(p.price) <= +state.max);
-        if (state.sort === "low") list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-        if (state.sort === "high") list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+        if (state.sort === "low") list.sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
+        if (state.sort === "high") list.sort((a, b) => (b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price));
         if (state.sort === "new") list.sort((a, b) => (b.added || "").localeCompare(a.added || ""));
 
         // title + crumbs

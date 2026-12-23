@@ -13,12 +13,14 @@
   <link rel="preconnect" href="https://backend.hareandgrouse.com"><!-- images from the admin -->
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <script>try{if(!sessionStorage.getItem("hg_pre"))document.documentElement.className+=" hg-pre"}catch(e){}</script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<script src="assets/js/preloader.js"></script>
   <div id="hg-header"></div>
 
   <main>
@@ -31,10 +33,10 @@
       <div class="slide" data-eyebrow="The Experience" data-title="Visit the Gallery in Abuja." data-text="We are not just about the art, we are about you. Private viewings, music and conversation, by appointment." data-cta="Book a Viewing" data-href="#visit">
         <img data-src="assets/photos/gallery-dark.jpg" alt="A long, softly lit gallery corridor hung with contemporary works"></div>
       <div class="hero-copy" id="heroCopy">
-        <span class="eyebrow"></span>
-        <h1></h1>
-        <p></p>
-        <a class="btn btn-gold" href="#"></a>
+        <span class="eyebrow">Hare &amp; Grouse · Abuja</span>
+        <h1>Creating pantomaths through arts.</h1>
+        <p>Paintings, vintage design and fine watches, chosen for people who want to know a little about everything beautiful.</p>
+        <a class="btn btn-gold" href="shop.html?cat=art">Explore Art</a><!-- first slide's copy, shown before the data loads -->
       </div>
       <div class="hero-dots" id="heroDots"></div>
     </section>
@@ -79,7 +81,7 @@
     <section class="band event-band" id="eventBand">
       <img class="band-mono" src="assets/img/monogram.png" alt="">
       <div class="wrap">
-        <a class="poster" href="events.html"><img alt="Event poster" loading="lazy"><!-- src is set once the event loads --></a>
+        <a class="poster" href="events.html"><img alt="" loading="lazy"><!-- src is set once the event loads --></a>
         <div>
           <span class="eyebrow" id="evEyebrow">Upcoming Event</span>
           <h2 id="evTitle"></h2>
@@ -177,7 +179,7 @@
       // live auction band: first live sale, its next four lots to close
       const sale = HG.sales.find(s => A.saleStatus(s) === "live") || HG.sales.find(s => A.saleStatus(s) === "upcoming");
       const drawBand = () => {
-        if (!sale) { $("liveBand")?.remove(); return; }
+        if (!sale) { if ($("liveBand")) $("liveBand").remove(); return; }
         const open = sale.lots.filter(l => A.status(sale, l) !== "closed");
         const lots = (open.length ? open : sale.lots).slice(0, 4);
         $("bandTitle").textContent = sale.title;
@@ -204,11 +206,11 @@
 
       // rails
       // Rails with nothing published are hidden.
-      const rail = (id, sec, list) => list.length ? ($(id).innerHTML = list.map(HG.card).join("")) : $(sec)?.remove();
+      const rail = (id, sec, list) => list.length ? ($(id).innerHTML = list.map(HG.card).join("")) : ($(sec) && $(sec).remove());
       rail("newRail", "new", HG.products.filter(p => p.cat === "art"));
       rail("watchRail", "watches", HG.products.filter(p => p.cat === "watches" || p.sub === "Jewelry"));
       const family = HG.galleryArtists();
-      if (!family.length) $("artists")?.remove();
+      if (!family.length && $("artists")) $("artists").remove();
 
       // artists
       if (family.length) $("artistGrid").innerHTML = family.map(a => {

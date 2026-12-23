@@ -101,7 +101,7 @@
           </aside>
         </div>`;
 
-      $("signOut")?.addEventListener("click", async (e) => { e.preventDefault(); await HG.auth.logout(); location.reload(); });
+      if ($("signOut")) $("signOut").addEventListener("click", async (e) => { e.preventDefault(); await HG.auth.logout(); location.reload(); });
 
       // countries and states
       const country = $("coCountry"), state = $("coState");
